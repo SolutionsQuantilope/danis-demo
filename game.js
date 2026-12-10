@@ -167,27 +167,48 @@
     for (var i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(x + i * 14, b - 12, 5, Math.PI, 0); ctx.fill(); ctx.fillRect(x + i * 14 - 5, b - 12, 10, 12); }
   }
 
-  function drawBackground() {
+  // Named pieces so every visual element can be exported on its own (see design-kit/ and tools/export-design-kit.mjs).
+  function drawSky() {
     var g = ctx.createLinearGradient(0, 0, 0, HZ);
     g.addColorStop(0, '#8fd8e4'); g.addColorStop(0.7, '#d9f1f1'); g.addColorStop(1, '#fff3dc');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    var sx = 640 - (camX * 0.03) % 900, sg = ctx.createRadialGradient(sx, 70, 6, sx, 70, 80); // sun with halo
+  }
+  function drawSun(sx) { // sun with halo
+    var sg = ctx.createRadialGradient(sx, 70, 6, sx, 70, 80);
     sg.addColorStop(0, 'rgba(255,225,130,1)'); sg.addColorStop(0.3, 'rgba(255,225,130,.9)'); sg.addColorStop(1, 'rgba(255,225,130,0)');
     ctx.fillStyle = sg; ctx.fillRect(sx - 90, 0, 180, 160);
-    ctx.fillStyle = 'rgba(255,255,255,.85)'; // clouds
-    for (var c = -1; c < 6; c++) {
-      var cx = c * 300 - (camX * 0.1) % 300 + 60, cy = 44 + (c % 2) * 36;
-      ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 6.3); ctx.arc(cx + 22, cy + 4, 24, 0, 6.3); ctx.arc(cx + 48, cy, 16, 0, 6.3); ctx.fill();
-    }
+  }
+  function drawCloud(cx, cy) {
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 6.3); ctx.arc(cx + 22, cy + 4, 24, 0, 6.3); ctx.arc(cx + 48, cy, 16, 0, 6.3); ctx.fill();
+  }
+  function drawSea() {
     var sea = ctx.createLinearGradient(0, HZ, 0, GROUND); sea.addColorStop(0, '#7fd3d6'); sea.addColorStop(1, '#40bdbd');
     ctx.fillStyle = sea; ctx.fillRect(0, HZ, W, GROUND - HZ + 2);
+  }
+  function drawSparkles(x0) { // one 160px cycle of light glints on the water
     ctx.fillStyle = 'rgba(255,255,255,.5)';
-    layer(0.3, 160, function (x0) { for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 14 + i * 10, 22, 2); } });
-    ctx.globalAlpha = 0.85; // far layer, slightly hazy: Goree and the Mamelles hills
-    layer(0.18, 1500, function (x0) { goree(x0 + 260); mamelles(x0 + 980); });
+    for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 14 + i * 10, 22, 2); }
+  }
+  function drawFarCycle(x0) { goree(x0 + 260); mamelles(x0 + 980); }                       // 1500px cycle, parallax 0.18
+  function drawBoatsCycle(x0) {                                                            // 900px cycle, parallax 0.35
+    pirogue(x0 + 140, HZ + 30, '#f2b24a', '#592b89'); pirogue(x0 + 520, HZ + 44, '#e8f3f2', '#c4533a'); pirogue(x0 + 760, HZ + 26, '#c4533a', '#fff');
+  }
+  function drawNearCycle(x0) {                                                             // 1400px cycle, parallax 0.55
+    mosque(x0 + 640, GROUND); baobab(x0 + 1010, GROUND, 1.05); palm(x0 + 1170, GROUND, 1); baobab(x0 + 1330, GROUND, 0.85);
+  }
+
+  function drawBackground() {
+    drawSky();
+    drawSun(640 - (camX * 0.03) % 900);
+    for (var c = -1; c < 6; c++) { drawCloud(c * 300 - (camX * 0.1) % 300 + 60, 44 + (c % 2) * 36); }
+    drawSea();
+    layer(0.3, 160, drawSparkles);
+    ctx.globalAlpha = 0.85; // far layer, slightly hazy
+    layer(0.18, 1500, drawFarCycle);
     ctx.globalAlpha = 1;
-    layer(0.35, 900, function (x0) { pirogue(x0 + 140, HZ + 30, '#f2b24a', '#592b89'); pirogue(x0 + 520, HZ + 44, '#e8f3f2', '#c4533a'); pirogue(x0 + 760, HZ + 26, '#c4533a', '#fff'); });
-    layer(0.55, 1400, function (x0) { mosque(x0 + 640, GROUND); baobab(x0 + 1010, GROUND, 1.05); palm(x0 + 1170, GROUND, 1); baobab(x0 + 1330, GROUND, 0.85); });
+    layer(0.35, 900, drawBoatsCycle);
+    layer(0.55, 1400, drawNearCycle);
   }
 
   function drawGround() {
@@ -197,12 +218,16 @@
     for (var x = -((camX) % 60); x < W; x += 60) { ctx.fillRect(x, GROUND + 28, 30, 6); ctx.fillRect(x + 30, GROUND + 46, 22, 6); }
   }
 
+  function drawBoxBody(x, y, w, h) {
+    ctx.fillStyle = '#c98a55'; rr(x, y, w, h, 6); ctx.fill();
+    ctx.fillStyle = '#e8b887'; rr(x + 3, y + 3, w - 6, h - 6, 5); ctx.fill();
+    ctx.strokeStyle = '#a56a3a'; ctx.lineWidth = 2; rr(x, y, w, h, 6); ctx.stroke();
+  }
+
   function drawBox(b) {
     var x = b.x - camX, y = b.y - (b.bump > 0 ? Math.sin(b.bump / 0.18 * Math.PI) * 10 : 0);
     if (x > W + 60 || x < -120) { return; }
-    ctx.fillStyle = '#c98a55'; rr(x, y, b.w, b.h, 6); ctx.fill();
-    ctx.fillStyle = '#e8b887'; rr(x + 3, y + 3, b.w - 6, b.h - 6, 5); ctx.fill();
-    ctx.strokeStyle = '#a56a3a'; ctx.lineWidth = 2; rr(x, y, b.w, b.h, 6); ctx.stroke();
+    drawBoxBody(x, y, b.w, b.h);
     ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000';
     ctx.fillText(b.p.emoji, x + b.w / 2, y + b.h / 2 + 9);
     pill(D.pname(b.p) + ' · ' + b.p.price, x + b.w / 2, y - 12, 12);
