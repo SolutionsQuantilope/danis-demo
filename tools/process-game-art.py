@@ -44,21 +44,26 @@ box = (min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(
 for n, i in zip(chef, imgs):
     save(fit(i.crop(box), 400, 132), n)
 
-def single(name, w, h, out_name=None):
+def single(name, w, h, out_name=None, cut_bottom=0.0):
+    # cut_bottom: fraction of the trimmed height removed at the bottom (drops the sand / rock islet the AI drew under a subject)
     i = load(name)
-    save(fit(i.crop(bbox(i)), w, h), out_name or name)
+    b = bbox(i)
+    b = (b[0], b[1], b[2], b[3] - round((b[3] - b[1]) * cut_bottom))
+    i = i.crop(b)
+    i = i.crop(bbox(i))
+    save(fit(i, w, h), out_name or name)
 
 single('boite-patisserie', 108, 108, 'boite')
 for n in ['croissant', 'beignet', 'cupcake', 'part', 'cookie', 'tarte', 'flan', 'gateau', 'canele', 'chouquette', 'eclair',
           'macaron', 'madeleine', 'mille-feuille', 'pain-au-chocolat', 'piece-montee']:
     single(n, 84, 84, 'p-' + n)
-single('goree-island', 520, 200, 'goree')
+single('goree-island', 520, 200, 'goree', 0.22)
 single('monument-renaissance', 300, 380, 'monument')
 single('phare-des-mamelles', 300, 240, 'phare')
-single('pirogue', 220, 130)
-single('mosquee-divinite', 300, 290, 'mosquee')
-single('baobab', 300, 290)
-single('cocotier', 300, 290)
+single('pirogue', 220, 130, None, 0.30)
+single('mosquee-divinite', 300, 290, 'mosquee', 0.14)
+single('baobab', 300, 290, None, 0.16)
+single('cocotier', 300, 290, None, 0.2)
 single('car-rapide', 170, 160)
 single('boutique-danis', 470, 400, 'boutique')
 
