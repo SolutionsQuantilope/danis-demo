@@ -1,1 +1,0 @@
-{"image":"chef_planche.png","scale":2,"frame":{"w":48,"h":64},"frames":{"idle":0,"marche1":1,"marche2":2,"saut":3},"anchor_pieds":{"x":24,"y":58},"note":"Personnage dessiné tourné vers la droite ; la version vers la gauche est obtenue en miroir. Tailles en pixels logiques, le PNG est en x2."}

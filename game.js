@@ -188,7 +188,6 @@
     for (var i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(x + i * 14, b - 12, 5, Math.PI, 0); ctx.fill(); ctx.fillRect(x + i * 14 - 5, b - 12, 10, 12); }
   }
 
-  // Named pieces so every visual element can be exported on its own (see design-kit/ and tools/export-design-kit.mjs).
   // Layout, back to front, after the Dakar corniche: sky, sun, clouds -> Goree and the Mamelles on the horizon -> sea with pirogues
   // -> beach -> coast road with cars -> red wall, lamps, palms and landmarks along the promenade (they scroll with the ground)
   // -> pink promenade, the chef's path. Every piece draws its image when loaded, else the shape version below it.
