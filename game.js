@@ -1,6 +1,7 @@
 /* Danis mini-game: a little chef runs through the bakery street and jumps under pastry boxes to order them.
  * Every hit adds the pastry to the shared cart (window.Danis), and the shop door at the end opens the checkout.
- * All art is drawn with shapes, so there are no image files and nothing copied from another game. */
+ * Art: small WebP sprites in assets/game/ (see tools/process-game-art.py). Each element keeps its original shape drawing as a
+ * fallback, used until its image has loaded. Nothing is copied from another game. */
 (function () {
   'use strict';
   var D = window.Danis;
@@ -14,14 +15,34 @@
   var boxes = [];
   function buildBoxes() {
     boxes.length = 0;
-    D.products.forEach(function (p, i) { boxes.push({ p: p, x: 330 + i * 345, y: GROUND - 171, w: 50, h: 46, bump: 0, cool: 0, count: 0 }); });
+    D.products.forEach(function (p, i) { boxes.push({ p: p, x: 330 + i * 345, y: GROUND - 175, w: 50, h: 50, bump: 0, cool: 0, count: 0 }); });
     WORLD = 330 + D.products.length * 345 + 410;
   }
   buildBoxes();
   var player, keys, popups, camX, running = false, last = 0, hinted = true, doorOpened = false, raf = 0;
 
+  /* ---------- sprites: loaded on first use, null until ready (callers then draw the shape version) ---------- */
+  var ART = {};
+  function art(name) {
+    var im = ART[name];
+    if (!im) {
+      im = ART[name] = new Image();
+      im.onload = function () { if (!running) { draw(); } };
+      im.src = name === 'logo' ? 'assets/logo.png' : 'assets/game/' + name + '.webp';
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  // Draw sprite `name` with height h, horizontally centred on cx, standing on `bottom`. Returns false while it is not loaded.
+  function put(name, cx, bottom, h, flip) {
+    var im = art(name); if (!im) { return false; }
+    var w = im.naturalWidth * h / im.naturalHeight;
+    if (flip) { ctx.save(); ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, bottom - h, w, h); ctx.restore(); }
+    else { ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
+    return true;
+  }
+
   function reset() {
-    player = { x: 80, y: GROUND - 44, w: 30, h: 44, vx: 0, vy: 0, ground: true, face: 1, step: 0 };
+    player = { x: 80, y: GROUND - 60, w: 30, h: 60, vx: 0, vy: 0, ground: true, face: 1, step: 0 };
     keys = { left: false, right: false, jump: false };
     popups = []; camX = 0; hinted = false; doorOpened = false;
   }
@@ -190,11 +211,21 @@
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 14 + i * 10, 22, 2); }
   }
-  function drawFarCycle(x0) { goree(x0 + 260); mamelles(x0 + 980); }                       // 1500px cycle, parallax 0.18
+  function drawFarCycle(x0) {
+    if (!put('goree', x0 + 260, HZ + 8, 100)) { goree(x0 + 260); }
+    if (art('phare') && art('monument')) { put('phare', x0 + 930, HZ + 14, 84); put('monument', x0 + 1060, HZ + 14, 128); } else { mamelles(x0 + 980); }
+  }                       // 1500px cycle, parallax 0.18
   function drawBoatsCycle(x0) {                                                            // 900px cycle, parallax 0.35
+    if (art('pirogue')) { put('pirogue', x0 + 140, HZ + 40, 38); put('pirogue', x0 + 520, HZ + 54, 44, true); put('pirogue', x0 + 760, HZ + 34, 32); return; }
     pirogue(x0 + 140, HZ + 30, '#f2b24a', '#592b89'); pirogue(x0 + 520, HZ + 44, '#e8f3f2', '#c4533a'); pirogue(x0 + 760, HZ + 26, '#c4533a', '#fff');
   }
   function drawNearCycle(x0) {                                                             // 1400px cycle, parallax 0.55
+    if (art('mosquee') && art('baobab') && art('cocotier')) {
+      put('car-rapide', x0 + 330, GROUND + 2, 62);
+      put('mosquee', x0 + 640, GROUND + 6, 124); put('baobab', x0 + 1010, GROUND + 6, 112);
+      put('cocotier', x0 + 1170, GROUND + 6, 104); put('baobab', x0 + 1330, GROUND + 6, 90);
+      return;
+    }
     mosque(x0 + 640, GROUND); baobab(x0 + 1010, GROUND, 1.05); palm(x0 + 1170, GROUND, 1); baobab(x0 + 1330, GROUND, 0.85);
   }
 
@@ -212,6 +243,12 @@
   }
 
   function drawGround() {
+    var tile = art('sol');
+    if (tile) { // grass strip: scrolls 1:1 with the world, top edge just above the chef's feet
+      var gh = H - GROUND + 6, gw = Math.round(tile.naturalWidth * gh / tile.naturalHeight);
+      for (var gx = -(Math.floor(camX) % gw); gx < W; gx += gw) { ctx.drawImage(tile, gx, GROUND - 6, gw + 1, gh); }
+      return;
+    }
     ctx.fillStyle = '#e9b88a'; ctx.fillRect(0, GROUND, W, H - GROUND);
     ctx.fillStyle = '#40bdbd'; ctx.fillRect(0, GROUND, W, 12);
     ctx.fillStyle = '#d19e6c';
@@ -227,9 +264,12 @@
   function drawBox(b) {
     var x = b.x - camX, y = b.y - (b.bump > 0 ? Math.sin(b.bump / 0.18 * Math.PI) * 10 : 0);
     if (x > W + 60 || x < -120) { return; }
-    drawBoxBody(x, y, b.w, b.h);
-    ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000';
-    ctx.fillText(b.p.emoji, x + b.w / 2, y + b.h / 2 + 9);
+    var cx = x + b.w / 2, cy = y + b.h / 2, boxArt = art('boite'), icon = art('p-' + b.p.id);
+    if (boxArt) { ctx.drawImage(boxArt, x - 1, y - 1, b.w + 2, b.h + 2); } else { drawBoxBody(x, y, b.w, b.h); }
+    if (boxArt && icon) { // the pastry sits in the glowing round panel of the box
+      var k = Math.min(30 / icon.naturalWidth, 30 / icon.naturalHeight);
+      ctx.drawImage(icon, cx - icon.naturalWidth * k / 2, cy - icon.naturalHeight * k / 2, icon.naturalWidth * k, icon.naturalHeight * k);
+    } else { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(b.p.emoji, cx, cy + 9); }
     pill(D.pname(b.p) + ' · ' + b.p.price, x + b.w / 2, y - 12, 12);
     if (b.count) { ctx.fillStyle = '#592b89'; ctx.beginPath(); ctx.arc(x + b.w - 2, y + 2, 11, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.fillText(b.count, x + b.w - 2, y + 6); }
   }
@@ -237,6 +277,15 @@
   function drawShop() {
     var x = WORLD - 190 - camX;
     if (x > W + 20) { return; }
+    var shop = art('boutique');
+    if (shop) {
+      var sh = 200, sw = shop.naturalWidth * sh / shop.naturalHeight, sx = x + 95 - sw / 2, sy = GROUND + 2 - sh;
+      ctx.drawImage(shop, sx, sy, sw, sh);
+      var logo = art('logo'); // the real logo goes on the empty sign
+      if (logo) { var lh = sh * 0.14, lw = logo.naturalWidth * lh / logo.naturalHeight; ctx.drawImage(logo, sx + sw * 0.503 - lw / 2, sy + sh * 0.09 - lh / 2, lw, lh); }
+      pill(DOOR[document.documentElement.lang] || DOOR.fr, x + 95, sy - 8, 13);
+      return;
+    }
     ctx.fillStyle = '#fbe2c8'; ctx.fillRect(x - 10, GROUND - 170, 200, 170);
     ctx.fillStyle = '#592b89'; ctx.fillRect(x - 20, GROUND - 190, 220, 30);
     for (var i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#592b89'; ctx.fillRect(x - 20 + i * 36.6, GROUND - 160, 36.6, 14); }
@@ -248,6 +297,8 @@
 
   function drawChef() {
     var p = player, x = p.x - camX, y = p.y, f = p.face;
+    var pose = !p.ground ? 'chef-saut' : p.step ? ['chef-marche1', 'chef-idle', 'chef-marche2', 'chef-idle'][Math.floor(p.step / 1.6) % 4] : 'chef-idle';
+    if (art(pose)) { put(pose, x + p.w / 2, y + p.h + 1, p.h + 6, f < 0); return; }
     var swing = Math.sin(player.step) * 6, air = !p.ground;
     ctx.save(); ctx.translate(x + p.w / 2, y);
     // legs

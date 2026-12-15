@@ -37,7 +37,7 @@ One-time setup already done: `npx wrangler d1 create danis` (id in `wrangler.tom
 - `texts.js` (default FR/EN texts, overridable from /admin), `functions/_site.js` + `functions/api/admin/site.js` (text overrides, phone, WhatsApp, cook photo).
 - `index.html`, `styles.css`: page, both faces, and the cart drawer shared by both.
 - `app.js`: catalog data (`PRODUCTS`), French/English texts (`TEXT`), cart, checkout, face switching.
-- `game.js`: the game. All art is drawn in code (original chef and shapes, nothing copied). It only talks to the shop through `window.Danis`.
+- `game.js`: the game. Art is small WebP sprites in `assets/game/` (chef, boxes, pastries, Dakar landmarks, shop, ground), made from AI-generated images with `python -I tools/process-game-art.py <folder of PNGs on magenta> assets/game`. Every element keeps its original shape drawing as a fallback until its image loads. It only talks to the shop through `window.Danis`.
 
 ## What is a stand-in (to replace when migrating)
 - **Orders** are now stored by the server in D1 (localStorage is only the offline fallback). Still to do: create the Wave / Orange Money / card payment link once the shop confirms.
