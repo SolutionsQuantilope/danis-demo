@@ -1,8 +1,14 @@
 # Danis
 
-Pastry shop site with two faces: a classic shop (catalog, cook credentials, contact, ordering) and a Mario-style
-mini-game where you jump under pastry boxes to order. Both feed the same cart and checkout. French by default,
-English through the EN/FR button. See `BRIEF.md` for the full requirements.
+Pastry shop site for Senegal with two faces: a classic shop (catalog, cook credentials, contact, ordering) and a
+side-scrolling mini-game where you jump under pastry boxes to order. Both feed the same cart and checkout. French by default,
+English through the EN/FR button, mobile first. All art is original.
+
+## How it is built
+- **Hosting and storage:** Cloudflare Pages (static site) + Pages Functions + D1 (SQLite) for orders, products and texts. Free tier, no server to maintain.
+- **Notifications:** every order goes to Telegram (details, one-tap WhatsApp to the customer, Confirm and Refuse with a reason); optional email through Resend. No WhatsApp Business API for now.
+- **Payment (planned):** PayDunya in sandbox first (Wave, Orange Money, cards), cash on pickup or delivery stays. Flow: order saved as `pending`, owner confirms, payment link sent, a webhook marks it `paid`.
+- **Game:** plain 2D canvas, the lightest option on phones.
 
 ## Run it
 Needs Node 18+. One-time setup, then start the local site and API:
@@ -30,7 +36,7 @@ Each new order is sent to Telegram with its details and buttons to write to the 
 
 ## Deploy (Cloudflare Pages)
 Live at https://danis-6re.pages.dev (dashboard: /admin/). Redeploy with `npm run deploy` (needs `npx wrangler login`).
-One-time setup already done: `npx wrangler d1 create danis` (id in `wrangler.toml`), `npm run db:remote`, `npx wrangler pages project create danis`, and the secret `npx wrangler pages secret put ADMIN_PASSWORD --project-name danis`. For Telegram alerts see above; for email alerts set `RESEND_API_KEY` and `OWNER_EMAIL` the same way. See `PLAN.md`.
+One-time setup already done: `npx wrangler d1 create danis` (id in `wrangler.toml`), `npm run db:remote`, `npx wrangler pages project create danis`, and the secret `npx wrangler pages secret put ADMIN_PASSWORD --project-name danis`. For Telegram alerts see above; for email alerts set `RESEND_API_KEY` and `OWNER_EMAIL` the same way.
 
 ## Files
 - `functions/api/orders.js` (stores the order, recomputes prices server-side), `functions/api/products.js` + `photo.js` (public catalog), `functions/api/admin/*` (login, products, orders), `admin/index.html` (dashboard), `functions/api/decide.js` (owner Confirm/Refuse link), `functions/_notify.js` (Telegram + email), `migrations/` (D1 schema), `assets/logo.png`.
@@ -42,8 +48,7 @@ One-time setup already done: `npx wrangler d1 create danis` (id in `wrangler.tom
 ## What is a stand-in (to replace when migrating)
 - **Orders** are now stored by the server in D1 (localStorage is only the offline fallback). Still to do: create the Wave / Orange Money / card payment link once the shop confirms.
 - **Catalog, prices, cook credentials, address and hours** are placeholders.
-- **Photos**: emoji stand in for pastry photos.
+- **Photos**: the built-in pastry images stand in until the owner uploads real photos.
 - **Payments** are choices only; no provider is wired yet.
 
-## Decisions to confirm
-Game look (colours, character), delivery fee (1 000 FCFA flat), opening hours, whether the order needs a date, payment providers.
+Open items and content to supply are in `TODO.md`.

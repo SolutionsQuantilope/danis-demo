@@ -7,7 +7,7 @@ and `badge-compteur.png` (1:1, small round purple badge, empty). Generate them o
 
 ## 2. Shop content (placeholders to replace, all editable from /admin)
 Real pastry list with photos and prices, cook credentials and photo, address, opening hours, phone and WhatsApp numbers,
-delivery zones and fee, final shop name.
+delivery zones and fee (1 000 FCFA flat for now), whether an order needs a date, final shop name.
 
 ## 3. Payments (not started)
 Wave / Orange Money / card link once the shop confirms an order. Needs a PayDunya account (test mode first). Decide the refund rule
