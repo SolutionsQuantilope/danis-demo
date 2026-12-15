@@ -72,3 +72,36 @@ i = load('sol')
 bb = bbox(i)
 strip = i.crop((0, bb[1], i.width, bb[3]))
 save(strip.resize((816, round(strip.height * 816 / strip.width)), Image.LANCZOS), 'sol')
+
+# ---- Corniche batch (folder "new" next to the other PNGs): objects on magenta, plus seamless-ish background strips ----
+new = os.path.join(src, 'new')
+if os.path.isdir(new):
+    src_main, src = src, new   # load() reads from `src`
+
+    single('pirogue-mer', 330, 110, 'pirogue')            # replaces the old beached pirogue: hull cut flat at the waterline
+    for n, k in [('voiture-taxi', 'car-taxi'), ('voiture-rouge', 'car-red'), ('voiture-blanche', 'car-white')]:
+        single(n, 160, 68, k)
+    single('palmier-seul', 190, 266, 'palmier')
+    single('lampadaire', 40, 190, 'lampadaire')
+    single('nuage-1', 260, 130)
+    single('nuage-2', 280, 110)
+
+    # The sun halo fades into the magenta, so a plain key would leave a pink ring: recover the opacity from the green channel instead.
+    a = np.asarray(Image.open(os.path.join(src, 'soleil.png')).convert('RGB')).astype(np.float32)
+    al = np.clip(a[..., 1] / 215.0, 0, 1)
+    rgb = np.clip((a - (1 - al)[..., None] * np.array([255, 0, 255], np.float32)) / np.maximum(al, 1e-3)[..., None], 0, 255)
+    sun = Image.fromarray(np.dstack([rgb, (al ** 1.1) * 255]).astype(np.uint8), 'RGBA')
+    save(fit(sun, 240, 240), 'soleil')
+
+    def strip(name, w, h, out_name=None):
+        # Background strips fill the whole picture; they are squashed to the thin band they cover in the game and tiled mirrored (no seam).
+        im = Image.open(os.path.join(src, name + '.png')).convert('RGB').resize((w, h), Image.LANCZOS)
+        p = os.path.join(out, (out_name or name) + '.webp')
+        im.save(p, 'WEBP', quality=86, method=6)
+        print(f'{(out_name or name):24s} {w}x{h} {os.path.getsize(p)//1024} KB')
+    strip('ciel', 1200, 300)
+    strip('mer', 1200, 92)
+    strip('plage', 800, 24)
+    strip('route', 800, 68)
+    strip('mur-rouge', 280, 44, 'mur')
+    strip('promenade-rose', 720, 124, 'promenade')

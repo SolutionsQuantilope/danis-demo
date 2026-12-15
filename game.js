@@ -28,7 +28,7 @@
     if (!im) {
       im = ART[name] = new Image();
       im.onload = function () { if (!running) { draw(); } };
-      im.src = name === 'logo' ? 'assets/logo.png' : 'assets/game/' + name + '.webp';
+      im.src = name === 'logo' ? 'assets/logo.png' : name.indexOf('/') >= 0 ? name : 'assets/game/' + name + '.webp'; // a name with "/" is a URL (owner photo)
     }
     return im.complete && im.naturalWidth ? im : null;
   }
@@ -120,7 +120,7 @@
   }
 
   /* ---------- Dakar backdrop: original, simplified drawings of local landmarks, in parallax layers ---------- */
-  var HZ = 206; // sea horizon
+  var HZ = 190; // sea horizon
   function layer(par, cycle, fn) {
     var off = (camX * par) % cycle;
     for (var k = -1; k * cycle - off < W + 60; k++) { fn(k * cycle - off); }
@@ -189,61 +189,89 @@
   }
 
   // Named pieces so every visual element can be exported on its own (see design-kit/ and tools/export-design-kit.mjs).
-  // Layout, back to front, after the Dakar corniche: sky and low sun -> Goree and the Mamelles on the horizon -> sea with pirogues
+  // Layout, back to front, after the Dakar corniche: sky, sun, clouds -> Goree and the Mamelles on the horizon -> sea with pirogues
   // -> beach -> coast road with cars -> red wall, lamps, palms and landmarks along the promenade (they scroll with the ground)
-  // -> pink promenade, the chef's path.
-  var SEA_END = 256, ROAD_TOP = 270;
+  // -> pink promenade, the chef's path. Every piece draws its image when loaded, else the shape version below it.
+  var SEA_END = 232, ROAD_TOP = 244, ROAD_END = 278, WALL_H = 22;
+
+  // A horizontal band tiled with every other tile mirrored, so tiles never show a seam. par = scroll speed against the camera.
+  function strip(name, y, h, tw, par) {
+    var im = art(name); if (!im) { return false; }
+    var shift = Math.floor(camX * par), t0 = Math.floor(shift / tw), xs = -(shift - t0 * tw);
+    for (var i = 0; xs + i * tw < W; i++) {
+      var x = xs + i * tw;
+      if ((t0 + i) & 1) { ctx.save(); ctx.translate(x + tw, 0); ctx.scale(-1, 1); ctx.drawImage(im, 0, y, tw + 1, h); ctx.restore(); }
+      else { ctx.drawImage(im, x, y, tw + 1, h); }
+    }
+    return true;
+  }
+
   function drawSky() {
+    var sky = art('ciel');
+    if (sky) { ctx.drawImage(sky, 0, 0, W, HZ + 2); return; }
     var g = ctx.createLinearGradient(0, 0, 0, HZ);
     g.addColorStop(0, '#7db8e2'); g.addColorStop(0.6, '#f3c5a8'); g.addColorStop(1, '#ffdca3');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   function drawSun(sx) { // low golden-hour sun just above the horizon
-    var sy = HZ - 36, sg = ctx.createRadialGradient(sx, sy, 8, sx, sy, 130);
+    var sy = HZ - 34, sun = art('soleil');
+    if (sun) { ctx.drawImage(sun, sx - 70, sy - 70, 140, 140); return; }
+    var sg = ctx.createRadialGradient(sx, sy, 8, sx, sy, 130);
     sg.addColorStop(0, 'rgba(255,244,200,1)'); sg.addColorStop(0.25, 'rgba(255,214,130,.85)'); sg.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = sg; ctx.fillRect(sx - 140, sy - 140, 280, 280);
   }
-  function drawCloud(cx, cy) {
+  function drawCloud(cx, cy, n) {
+    var im = art(n ? 'nuage-2' : 'nuage-1');
+    if (im) { var w = n ? 130 : 104; ctx.globalAlpha = 0.95; ctx.drawImage(im, cx - w / 2, cy - w * im.naturalHeight / im.naturalWidth / 2, w, w * im.naturalHeight / im.naturalWidth); ctx.globalAlpha = 1; return; }
     ctx.fillStyle = 'rgba(255,240,230,.85)';
     ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 6.3); ctx.arc(cx + 22, cy + 4, 24, 0, 6.3); ctx.arc(cx + 48, cy, 16, 0, 6.3); ctx.fill();
   }
   function drawSea() {
+    if (strip('mer', HZ, SEA_END - HZ, 600, 0.12)) { return; }
     var sea = ctx.createLinearGradient(0, HZ, 0, SEA_END); sea.addColorStop(0, '#a6d9d3'); sea.addColorStop(1, '#3fb0b6');
     ctx.fillStyle = sea; ctx.fillRect(0, HZ, W, SEA_END - HZ);
   }
   function drawGlitter(sx) { // golden reflection of the sun on the water
-    ctx.fillStyle = 'rgba(255,240,190,.75)';
-    for (var i = 0; i < 9; i++) { var w = 10 + (i * 7) % 22; ctx.fillRect(sx - w / 2 + ((i * 13) % 9) - 4, HZ + 3 + i * 5.5, w, 2); }
+    ctx.fillStyle = 'rgba(255,240,190,.7)';
+    for (var i = 0; i < 7; i++) { var w = 10 + (i * 7) % 22; ctx.fillRect(sx - w / 2 + ((i * 13) % 9) - 4, HZ + 3 + i * 5.5, w, 2); }
   }
   function drawSparkles(x0) { // one 160px cycle of light glints on the water
-    ctx.fillStyle = 'rgba(255,255,255,.45)';
-    for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 12 + i * 12, 22, 2); }
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 10 + i * 10, 22, 2); }
   }
-  function drawShore() { // wet sand then dry sand between the sea and the road
+  function drawShore() { // beach between the sea and the road
+    if (strip('plage', SEA_END, ROAD_TOP - SEA_END, 400, 0.5)) { return; }
     ctx.fillStyle = '#e6b783'; ctx.fillRect(0, SEA_END, W, ROAD_TOP - SEA_END);
-    ctx.fillStyle = '#f4d3a4'; ctx.fillRect(0, SEA_END + 6, W, ROAD_TOP - SEA_END - 6);
+    ctx.fillStyle = '#f4d3a4'; ctx.fillRect(0, SEA_END + 5, W, ROAD_TOP - SEA_END - 5);
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(0, SEA_END, W, 2);
   }
   function drawRoad() {
-    ctx.fillStyle = '#5b4d66'; ctx.fillRect(0, ROAD_TOP, W, GROUND - 4 - ROAD_TOP);
+    if (strip('route', ROAD_TOP, ROAD_END - ROAD_TOP, 400, 0.8)) { return; }
+    ctx.fillStyle = '#5b4d66'; ctx.fillRect(0, ROAD_TOP, W, ROAD_END - ROAD_TOP);
     ctx.fillStyle = '#efe6d8'; ctx.fillRect(0, ROAD_TOP, W, 2);
   }
-  function drawRoadDashes(x0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x0, 282, 28, 2); }
-  function car(x, base, col) { // small side-view car
+  function drawRoadDashes(x0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x0, 261, 28, 2); }
+  function car(x, base, col) { // small side-view car (shape fallback)
     ctx.fillStyle = col; rr(x, base - 11, 40, 9, 3); ctx.fill(); rr(x + 9, base - 17, 22, 8, 3); ctx.fill();
     ctx.fillStyle = 'rgba(210,235,245,.9)'; ctx.fillRect(x + 12, base - 15, 7, 4); ctx.fillRect(x + 21, base - 15, 7, 4);
     ctx.fillStyle = '#26202e'; ctx.beginPath(); ctx.arc(x + 9, base - 2, 3.4, 0, 6.3); ctx.arc(x + 31, base - 2, 3.4, 0, 6.3); ctx.fill();
   }
-  function drawCars(x0) {                                                                  // 760px cycle, parallax 0.8
-    car(x0 + 60, 281, '#f08a2b'); car(x0 + 430, 281, '#f4f4f4'); car(x0 + 640, 281, '#40bdbd');
-    car(x0 + 250, 293, '#d9384f'); car(x0 + 560, 293, '#2d2a35');
+  function drawCars(x0) {                                                                  // 760px cycle, parallax 0.8; back lane smaller
+    if (art('car-taxi') && art('car-red') && art('car-white')) {
+      put('car-red', x0 + 90, 262, 19); put('car-white', x0 + 470, 262, 20); put('car-taxi', x0 + 640, 262, 18);
+      put('car-taxi', x0 + 260, 275, 22); put('car-red', x0 + 570, 275, 22); put('car-white', x0 + 40, 275, 23);
+      return;
+    }
+    car(x0 + 60, 262, '#f08a2b'); car(x0 + 430, 262, '#f4f4f4'); car(x0 + 640, 262, '#40bdbd'); car(x0 + 250, 275, '#d9384f'); car(x0 + 560, 275, '#2d2a35');
   }
   function drawWall() { // low red wall between the road and the promenade
+    if (strip('mur', GROUND - WALL_H, WALL_H, 140, 1)) { return; }
     ctx.fillStyle = '#b6405a'; ctx.fillRect(0, GROUND - 14, W, 14);
     ctx.fillStyle = '#e56f86'; ctx.fillRect(0, GROUND - 14, W, 3);
     ctx.fillStyle = '#8f2f47'; for (var x = -(Math.floor(camX) % 30); x < W; x += 30) { ctx.fillRect(x, GROUND - 11, 3, 11); }
   }
   function lamp(x) {
+    if (put('lampadaire', x, GROUND + 4, 92)) { return; }
     ctx.fillStyle = '#5d4a70'; ctx.fillRect(x - 1.5, GROUND - 86, 3, 86);
     ctx.fillRect(x - 1.5, GROUND - 88, 16, 3); ctx.fillStyle = '#ffe9a8'; rr(x + 10, GROUND - 87, 9, 4, 2); ctx.fill();
   }
@@ -251,40 +279,42 @@
     if (!put('goree', x0 + 260, HZ + 9, 78)) { goree(x0 + 260); }
     if (art('phare') && art('monument')) { put('phare', x0 + 930, HZ + 10, 70); put('monument', x0 + 1060, HZ + 16, 104); } else { mamelles(x0 + 980); }
   }
-  function boat(cx, y, h, flip) { // pirogue floating in the sea: the water covers the lower part of the hull
+  function boat(cx, y, h, flip) { // pirogue floating in the sea: its hull is cut flat at the waterline, a thin wave line hides the join
     var im = art('pirogue'); if (!im) { return false; }
     var w = im.naturalWidth * h / im.naturalHeight;
     put('pirogue', cx, y, h, flip);
-    ctx.fillStyle = 'rgba(70,185,190,.92)'; ctx.fillRect(cx - w / 2 - 1, y - h * 0.26, w + 2, h * 0.26 + 1);
-    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(cx - w / 2 - 1, y - h * 0.26, w + 2, 1.5);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(cx - w / 2, y - 1, w, 1.5);
+    ctx.fillStyle = 'rgba(40,150,160,.55)'; ctx.fillRect(cx - w / 2 - 3, y + 0.5, w + 6, 2);
     return true;
   }
   function drawBoatsCycle(x0) {                                                            // 900px cycle, parallax 0.35; smaller = further out
-    if (art('pirogue')) { boat(x0 + 140, HZ + 24, 19); boat(x0 + 520, HZ + 40, 26, true); boat(x0 + 760, HZ + 17, 14); return; }
+    if (art('pirogue')) { boat(x0 + 140, HZ + 24, 18); boat(x0 + 520, HZ + 38, 24, true); boat(x0 + 760, HZ + 15, 13); return; }
     pirogue(x0 + 140, HZ + 30, '#f2b24a', '#592b89'); pirogue(x0 + 520, HZ + 44, '#e8f3f2', '#c4533a'); pirogue(x0 + 760, HZ + 26, '#c4533a', '#fff');
   }
+  var PALMS = [30, 150, 250, 430, 550, 820, 940, 1050];
   function drawNearCycle(x0) {                                                             // 1100px cycle, scrolls with the ground
-    var ok = art('mosquee') && art('baobab') && art('cocotier'), i;
-    [120, 410, 610, 800, 950].forEach(function (lx) { lamp(x0 + lx); });
-    if (!ok) { mosque(x0 + 330, GROUND); baobab(x0 + 720, GROUND, 1.05); [30, 200, 500, 880, 1020].forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
-    for (i = 0; i < 5; i++) { put('cocotier', x0 + [30, 200, 500, 880, 1020][i], GROUND + 6, 112); }
+    var ok = art('mosquee') && art('baobab') && art('palmier');
+    [90, 380, 620, 880, 1000].forEach(function (lx) { lamp(x0 + lx); });
+    if (!ok) { mosque(x0 + 330, GROUND); baobab(x0 + 720, GROUND, 1.05); PALMS.forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
+    PALMS.forEach(function (px) { put('palmier', x0 + px, GROUND + 4, 120); });
     put('mosquee', x0 + 330, GROUND + 6, 124); put('baobab', x0 + 720, GROUND + 6, 108);
   }
 
   function drawBackground() {
     var sx = 640 - (camX * 0.03) % 900;
     drawSky(); drawSun(sx);
-    for (var c = -1; c < 6; c++) { drawCloud(c * 300 - (camX * 0.1) % 300 + 60, 40 + (c % 2) * 34); }
+    for (var c = -1; c < 6; c++) { drawCloud(c * 300 - (camX * 0.1) % 300 + 90, 36 + (c % 2) * 34, c & 1); }
     ctx.globalAlpha = 0.9; // far layer, slightly hazy
     layer(0.18, 1500, drawFarCycle);
     ctx.globalAlpha = 1;
     drawSea(); drawGlitter(sx);
     layer(0.3, 160, drawSparkles);
     layer(0.35, 900, drawBoatsCycle);
-    drawShore(); drawRoad(); layer(0.8, 56, drawRoadDashes); layer(0.8, 760, drawCars);
+    drawShore(); drawRoad(); if (!art('route')) { layer(0.8, 56, drawRoadDashes); } layer(0.8, 760, drawCars);
   }
 
   function drawGround() { // pink promenade, like the corniche's cycle path
+    if (strip('promenade', GROUND, H - GROUND, 360, 1)) { return; }
     var g = ctx.createLinearGradient(0, GROUND, 0, H); g.addColorStop(0, '#ec93a3'); g.addColorStop(1, '#c9617b');
     ctx.fillStyle = g; ctx.fillRect(0, GROUND, W, H - GROUND);
     ctx.fillStyle = '#f8bcc7'; ctx.fillRect(0, GROUND, W, 3);
@@ -302,9 +332,14 @@
   function drawBox(b) {
     var x = b.x - camX, y = b.y - (b.bump > 0 ? Math.sin(b.bump / 0.18 * Math.PI) * 10 : 0);
     if (x > W + 60 || x < -120) { return; }
-    var cx = x + b.w / 2, cy = y + b.h / 2, boxArt = art('boite'), icon = art('p-' + b.p.id);
+    var cx = x + b.w / 2, cy = y + b.h / 2, boxArt = art('boite');
+    var photo = b.p.photo ? art(b.p.photo) : null, icon = photo || (b.p.art ? art('p-' + b.p.art) : null); // owner photo, else built-in image, else emoji
     if (boxArt) { ctx.drawImage(boxArt, x - 1, y - 1, b.w + 2, b.h + 2); } else { drawBoxBody(x, y, b.w, b.h); }
-    if (boxArt && icon) { // the pastry sits in the glowing round panel of the box
+    if (boxArt && photo) { // owner photo: round, filling the glowing panel
+      var r = 15, sq = Math.min(photo.naturalWidth, photo.naturalHeight);
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.3); ctx.clip();
+      ctx.drawImage(photo, (photo.naturalWidth - sq) / 2, (photo.naturalHeight - sq) / 2, sq, sq, cx - r, cy - r, r * 2, r * 2); ctx.restore();
+    } else if (boxArt && icon) { // built-in pastry sits in the glowing round panel of the box
       var k = Math.min(30 / icon.naturalWidth, 30 / icon.naturalHeight);
       ctx.drawImage(icon, cx - icon.naturalWidth * k / 2, cy - icon.naturalHeight * k / 2, icon.naturalWidth * k, icon.naturalHeight * k);
     } else { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(b.p.emoji, cx, cy + 9); }

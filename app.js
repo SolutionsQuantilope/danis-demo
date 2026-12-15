@@ -9,14 +9,14 @@
 
   // Placeholder catalog: names, prices (FCFA) and colours to be replaced with the shop's own.
   var PRODUCTS = [
-    { id: 'croissant', emoji: '🥐', color: '#fde7c2', price: 700,   fr: 'Croissant',          en: 'Croissant',        dfr: 'Pur beurre, feuilleté et doré.',          den: 'Butter, flaky and golden.' },
-    { id: 'beignet',   emoji: '🍩', color: '#fdd9e2', price: 600,   fr: 'Beignet glacé',      en: 'Glazed doughnut',  dfr: 'Moelleux, glaçage au choix.',             den: 'Soft, glaze of your choice.' },
-    { id: 'cupcake',   emoji: '🧁', color: '#e9defa', price: 1500,  fr: 'Cupcake',            en: 'Cupcake',          dfr: 'Vanille ou chocolat, crème légère.',      den: 'Vanilla or chocolate, light cream.' },
-    { id: 'part',      emoji: '🍰', color: '#ffe0d6', price: 2500,  fr: 'Part de gâteau',     en: 'Slice of cake',    dfr: 'Fraise, chocolat ou citron.',             den: 'Strawberry, chocolate or lemon.' },
-    { id: 'cookie',    emoji: '🍪', color: '#f3e0c8', price: 500,   fr: 'Cookie',             en: 'Cookie',           dfr: 'Pépites de chocolat, cœur tendre.',       den: 'Chocolate chips, soft centre.' },
-    { id: 'tarte',     emoji: '🥧', color: '#fbe8b8', price: 3000,  fr: 'Tarte aux fruits',   en: 'Fruit tart',       dfr: 'Fruits de saison sur crème pâtissière.',  den: 'Seasonal fruit on custard.' },
-    { id: 'flan',      emoji: '🍮', color: '#fff0c4', price: 1200,  fr: 'Flan pâtissier',     en: 'Custard flan',     dfr: 'Crème vanille sur pâte croustillante.',   den: 'Vanilla custard on crisp pastry.' },
-    { id: 'gateau',    emoji: '🎂', color: '#fcd5e5', price: 15000, fr: "Gâteau d'anniversaire", en: 'Birthday cake', dfr: 'Sur commande, 8 à 10 parts.',             den: 'Made to order, 8 to 10 slices.' }
+    { id: 'croissant', art: 'croissant', emoji: '🥐', color: '#fde7c2', price: 700,   fr: 'Croissant',          en: 'Croissant',        dfr: 'Pur beurre, feuilleté et doré.',          den: 'Butter, flaky and golden.' },
+    { id: 'beignet',   art: 'beignet', emoji: '🍩', color: '#fdd9e2', price: 600,   fr: 'Beignet glacé',      en: 'Glazed doughnut',  dfr: 'Moelleux, glaçage au choix.',             den: 'Soft, glaze of your choice.' },
+    { id: 'cupcake',   art: 'cupcake', emoji: '🧁', color: '#e9defa', price: 1500,  fr: 'Cupcake',            en: 'Cupcake',          dfr: 'Vanille ou chocolat, crème légère.',      den: 'Vanilla or chocolate, light cream.' },
+    { id: 'part',      art: 'part', emoji: '🍰', color: '#ffe0d6', price: 2500,  fr: 'Part de gâteau',     en: 'Slice of cake',    dfr: 'Fraise, chocolat ou citron.',             den: 'Strawberry, chocolate or lemon.' },
+    { id: 'cookie',    art: 'cookie', emoji: '🍪', color: '#f3e0c8', price: 500,   fr: 'Cookie',             en: 'Cookie',           dfr: 'Pépites de chocolat, cœur tendre.',       den: 'Chocolate chips, soft centre.' },
+    { id: 'tarte',     art: 'tarte', emoji: '🥧', color: '#fbe8b8', price: 3000,  fr: 'Tarte aux fruits',   en: 'Fruit tart',       dfr: 'Fruits de saison sur crème pâtissière.',  den: 'Seasonal fruit on custard.' },
+    { id: 'flan',      art: 'flan', emoji: '🍮', color: '#fff0c4', price: 1200,  fr: 'Flan pâtissier',     en: 'Custard flan',     dfr: 'Crème vanille sur pâte croustillante.',   den: 'Vanilla custard on crisp pastry.' },
+    { id: 'gateau',    art: 'gateau', emoji: '🎂', color: '#fcd5e5', price: 15000, fr: "Gâteau d'anniversaire", en: 'Birthday cake', dfr: 'Sur commande, 8 à 10 parts.',             den: 'Made to order, 8 to 10 slices.' }
   ];
 
   var TEXT = window.DANIS_TEXT;
@@ -33,6 +33,12 @@
   function money(n) { return n.toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA'; }
   function product(id) { return PRODUCTS.filter(function (p) { return p.id === id; })[0]; }
   function dropUnknown() { Object.keys(cart).forEach(function (id) { if (!product(id)) { delete cart[id]; } }); }
+  // Pastry picture: the owner's uploaded photo, else the built-in game image, else the emoji.
+  function picHtml(p) {
+    if (p.photo) { return '<img class="ph" src="' + esc(p.photo) + '" alt="" loading="lazy">'; }
+    if (p.art) { return '<img class="ic" src="assets/game/p-' + esc(p.art) + '.webp" alt="" loading="lazy">'; }
+    return esc(p.emoji);
+  }
   function pname(p) { return lang === 'fr' ? p.fr : p.en; }
 
   /* ---------- cart ---------- */
@@ -52,7 +58,7 @@
     ul.innerHTML = '';
     ids.forEach(function (id) {
       var p = product(id), li = document.createElement('li');
-      li.innerHTML = '<span class="e">' + esc(p.emoji) + '</span><span class="n">' + esc(pname(p)) + '<small>' + money(p.price) + '</small></span>' +
+      li.innerHTML = '<span class="e">' + picHtml(p) + '</span><span class="n">' + esc(pname(p)) + '<small>' + money(p.price) + '</small></span>' +
         '<span class="qty"><button type="button" aria-label="-">−</button><b>' + cart[id] + '</b><button type="button" aria-label="+">+</button></span>';
       var b = li.querySelectorAll('button');
       b[0].addEventListener('click', function () { change(id, -1); });
@@ -135,7 +141,7 @@
     var g = $('grid'); g.innerHTML = '';
     PRODUCTS.forEach(function (p) {
       var el = document.createElement('article'); el.className = 'item';
-      el.innerHTML = '<div class="pic" style="background:' + esc(p.color) + '">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="' + esc(pname(p)) + '" loading="lazy">' : esc(p.emoji)) + '</div><div class="body"><h3>' + esc(pname(p)) + '</h3><p>' +
+      el.innerHTML = '<div class="pic" style="background:' + esc(p.color) + '">' + picHtml(p) + '</div><div class="body"><h3>' + esc(pname(p)) + '</h3><p>' +
         esc(lang === 'fr' ? p.dfr : p.den) + '</p><div class="row"><span class="price">' + money(p.price) + '</span><button class="add" type="button">+ ' + t('add') + '</button></div></div>';
       el.querySelector('.add').addEventListener('click', function () { change(p.id, 1); });
       g.appendChild(el);
