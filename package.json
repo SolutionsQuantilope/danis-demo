@@ -5,8 +5,8 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler pages dev dist --port 8788",
     "deploy": "npm run build && wrangler pages deploy dist --project-name danis --branch main",
-    "db:local": "wrangler d1 execute danis --local --file=migrations/0001_orders.sql && wrangler d1 execute danis --local --file=migrations/0002_products.sql && wrangler d1 execute danis --local --file=migrations/0003_texts.sql",
-    "db:remote": "wrangler d1 execute danis --remote --file=migrations/0001_orders.sql && wrangler d1 execute danis --remote --file=migrations/0002_products.sql && wrangler d1 execute danis --remote --file=migrations/0003_texts.sql"
+    "db:local": "wrangler d1 execute danis --local --file=migrations/0001_orders.sql && wrangler d1 execute danis --local --file=migrations/0002_products.sql && wrangler d1 execute danis --local --file=migrations/0003_texts.sql && wrangler d1 execute danis --local --file=migrations/0004_refuse_reason.sql",
+    "db:remote": "wrangler d1 execute danis --remote --file=migrations/0001_orders.sql && wrangler d1 execute danis --remote --file=migrations/0002_products.sql && wrangler d1 execute danis --remote --file=migrations/0003_texts.sql && wrangler d1 execute danis --remote --file=migrations/0004_refuse_reason.sql"
   },
   "devDependencies": { "wrangler": "^4" }
 }

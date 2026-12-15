@@ -19,9 +19,25 @@ export function waNumber(phone) {
   return d.length === 9 && /^[37]/.test(d) ? '221' + d : d;
 }
 
-export function customerLink(o) {
-  const hello = `Bonjour ${o.name}, ici Danis. Nous avons bien reçu votre commande ${o.id} (${o.total} FCFA).`;
-  return `https://wa.me/${waNumber(o.phone)}?text=${encodeURIComponent(hello)}`;
+// Reasons offered when the shop refuses an order (the owner can also type their own).
+export const REASONS = [
+  { id: 'stock', fr: 'Rupture de stock' },
+  { id: 'zone', fr: 'Adresse hors de notre zone de livraison' },
+  { id: 'slot', fr: 'Créneau demandé indisponible' },
+  { id: 'closed', fr: 'Boutique fermée à cette date' },
+  { id: 'unreachable', fr: 'Client injoignable' },
+  { id: 'payment', fr: 'Paiement non reçu' }
+];
+
+// One-click WhatsApp link to the customer, with a ready-made French message.
+export function customerLink(o, kind, reason) {
+  const sig = ' - Danis';
+  const text = kind === 'confirm'
+    ? `Bonjour ${o.name}, bonne nouvelle : votre commande ${o.id} (${o.total} FCFA) est confirmée. Merci de votre confiance !${sig}`
+    : kind === 'refuse'
+      ? `Bonjour ${o.name}, nous sommes désolés : nous ne pouvons pas honorer votre commande ${o.id}. Motif : ${reason}. N'hésitez pas à nous écrire ou à repasser commande.${sig}`
+      : `Bonjour ${o.name}, ici Danis. Nous avons bien reçu votre commande ${o.id} (${o.total} FCFA).`;
+  return `https://wa.me/${waNumber(o.phone)}?text=${encodeURIComponent(text)}`;
 }
 
 export function telegramMessage(o, names) {
@@ -36,7 +52,7 @@ export function telegramMessage(o, names) {
     o.due ? `📅 Pour le : ${esc(o.due.split('-').reverse().join('/'))}` : null,
     o.note ? `📝 Message : ${esc(o.note)}` : null, '',
     `👤 ${esc(o.name)}`,
-    `📞 ${esc(o.phone)}`
+    `📞 <a href="${customerLink(o)}">${esc(o.phone)}</a> (touchez pour écrire sur WhatsApp)`
   ].filter((l) => l !== null).join('\n');
 }
 

@@ -213,16 +213,39 @@ small{color:var(--muted)}
         c.appendChild(el('div', null, o.mode === 'delivery' ? 'Livraison : ' + o.addr : 'Retrait en boutique'));
         if (o.due) { c.appendChild(el('div', null, 'Pour le : ' + o.due)); }
         if (o.note) { c.appendChild(el('div', null, 'Message : ' + o.note)); }
+        if (o.status === 'refused' && o.refuse_reason) { c.appendChild(el('div', null, 'Motif du refus : ' + o.refuse_reason)); }
         var acts = el('div', 'row'); acts.style.marginTop = '8px';
+        var wa = el('a', 'sm ok', '💬 WhatsApp'); wa.href = o.wa; wa.target = '_blank'; wa.rel = 'noopener'; wa.style.textDecoration = 'none'; acts.appendChild(wa);
         [['confirmed', 'Confirmer', 'ok'], ['refused', 'Refuser', 'bad'], ['done', 'Terminée', 'ghost']].forEach(function (a) {
           if (o.status === a[0]) { return; }
           var b = el('button', 'sm ' + a[2], a[1]);
-          b.addEventListener('click', function () { api('orders', { method: 'POST', body: { id: o.id, status: a[0] } }).then(loadOrders); });
+          b.addEventListener('click', function () {
+            if (a[0] === 'refused') { refuseBox(c, o, d.reasons, acts); return; }
+            api('orders', { method: 'POST', body: { id: o.id, status: a[0] } }).then(loadOrders);
+          });
           acts.appendChild(b);
         });
         c.appendChild(acts); box.appendChild(c);
       });
     }).catch(function () {});
+  }
+  // Refusal needs a reason: preset list or free text.
+  function refuseBox(card, o, reasons, acts) {
+    acts.hidden = true;
+    var box = el('div', null), sel = el('select'), other = el('input'), err = el('p', 'err'), row = el('div', 'row');
+    reasons.concat(['Autre motif…']).forEach(function (r, i) { var op = el('option', null, r); op.value = i < reasons.length ? r : ''; sel.appendChild(op); });
+    other.placeholder = 'Écrivez le motif'; other.maxLength = 200; other.hidden = true;
+    sel.addEventListener('change', function () { other.hidden = sel.value !== ''; });
+    var ok = el('button', 'sm bad', 'Valider le refus'), no = el('button', 'sm ghost', 'Annuler');
+    ok.addEventListener('click', function () {
+      var reason = sel.value || other.value.trim();
+      if (!reason) { err.textContent = 'Choisissez ou écrivez un motif.'; return; }
+      api('orders', { method: 'POST', body: { id: o.id, status: 'refused', reason: reason } }).then(loadOrders);
+    });
+    no.addEventListener('click', function () { box.remove(); acts.hidden = false; });
+    row.appendChild(ok); row.appendChild(no);
+    box.style.marginTop = '8px'; box.appendChild(sel); box.appendChild(other); box.appendChild(err); box.appendChild(row);
+    card.appendChild(box);
   }
   $('reload').addEventListener('click', loadOrders);
 
