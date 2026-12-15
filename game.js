@@ -22,6 +22,8 @@
   var player, keys, popups, camX, running = false, last = 0, hinted = true, doorOpened = false, raf = 0;
 
   /* ---------- sprites: loaded on first use, null until ready (callers then draw the shape version) ---------- */
+  // Walk cycle: wide stride, passing, wide stride (other arm swing), passing... for smooth steps.
+  var WALK = ['chef-marche1', 'chef-marche3', 'chef-marche4', 'chef-marche3', 'chef-marche2', 'chef-marche3', 'chef-marche4', 'chef-marche3'];
   var ART = {};
   function art(name) {
     var im = ART[name];
@@ -32,6 +34,7 @@
     }
     return im.complete && im.naturalWidth ? im : null;
   }
+  ['chef-idle', 'chef-saut', 'boite'].concat(WALK).forEach(art); // preload what is needed the moment play starts, so no placeholder flashes
   // Draw sprite `name` with height h, horizontally centred on cx, standing on `bottom`. Returns false while it is not loaded.
   function put(name, cx, bottom, h, flip) {
     var im = art(name); if (!im) { return false; }
@@ -369,7 +372,7 @@
 
   function drawChef() {
     var p = player, x = p.x - camX, y = p.y, f = p.face;
-    var pose = !p.ground ? 'chef-saut' : p.step ? ['chef-marche1', 'chef-idle', 'chef-marche2', 'chef-idle'][Math.floor(p.step / 1.6) % 4] : 'chef-idle';
+    var pose = !p.ground ? 'chef-saut' : p.step ? WALK[Math.floor(p.step / 0.86) % WALK.length] : 'chef-idle'; // ~14 frames per second
     if (art(pose)) { put(pose, x + p.w / 2, y + p.h + 1, p.h + 6, f < 0); return; }
     var swing = Math.sin(player.step) * 6, air = !p.ground;
     ctx.save(); ctx.translate(x + p.w / 2, y);

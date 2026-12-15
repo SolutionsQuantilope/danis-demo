@@ -105,3 +105,23 @@ if os.path.isdir(new):
     strip('route', 800, 68)
     strip('mur-rouge', 280, 44, 'mur')
     strip('promenade-rose', 720, 124, 'promenade')
+
+# ---- Extra walking frames (folder "walking", JPEG or PNG): they share the exact crop box of the first four chef frames ----
+walk = os.path.join(src_main if 'src_main' in dir() else src, 'walking')
+if os.path.isdir(walk):
+    def load_path(path):
+        return Image.fromarray(cutout(Image.open(path)), 'RGBA')
+    names = sorted(f for f in os.listdir(walk) if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')))
+    base = load('chef-marche2') if 'src_main' not in dir() else Image.fromarray(cutout(Image.open(os.path.join(src_main, 'chef-marche2.png'))), 'RGBA')
+    seen = [np.asarray(base.getchannel('A')) > 127]
+    n = 3
+    for f in names:
+        im = load_path(os.path.join(walk, f))
+        m = np.asarray(im.getchannel('A')) > 127
+        if any((m & s).sum() / max(1, (m | s).sum()) > 0.985 for s in seen):
+            print(f'skipped {f}: same pose as an existing frame')
+            continue
+        seen.append(m)
+        save(fit(im.crop(box), 400, 132), f'chef-marche{n}')
+        n += 1
+    print('walking frames:', n - 1)
