@@ -1,7 +1,6 @@
-/* Danis prototype: shop face, shared cart, checkout and language. The game (game.js) uses the same cart through
+/* Danis: shop face, shared cart, checkout and language. The game (game.js) uses the same cart through
  * window.Danis, so an order made by playing and one made from the catalog are identical.
- * STUB spots: saving the order and notifying the shop. In production the server stores the order, messages the
- * owner (email and WhatsApp) and creates the Wave / Orange Money / card payment link. */
+ * Orders are posted to /api/orders (stored and notified by the server); the browser keeps a local copy only when offline. */
 (function () {
   'use strict';
 

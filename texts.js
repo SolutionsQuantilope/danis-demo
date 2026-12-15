@@ -30,8 +30,7 @@ window.DANIS_TEXT = {
       err_addr: 'Indiquez l\'adresse de livraison.',
       done_title: 'Commande envoyée ✔',
       done_text: function (ref) { return 'Référence ' + ref + '. La pâtisserie confirme votre commande par WhatsApp.'; },
-      done_msg: 'Message reçu par la pâtisserie (aperçu du prototype)', done_close: 'Fermer',
-      foot_proto: 'Prototype',
+      done_msg: 'Récapitulatif de votre commande', done_close: 'Fermer',
       payName: { wave: 'Wave', om: 'Orange Money', card: 'Carte bancaire', cash: 'Espèces' },
       modeName: { pickup: 'Retrait en boutique', delivery: 'Livraison' },
       plus1: '+1'
@@ -66,8 +65,7 @@ window.DANIS_TEXT = {
       err_addr: 'Enter the delivery address.',
       done_title: 'Order sent ✔',
       done_text: function (ref) { return 'Reference ' + ref + '. The shop confirms your order by WhatsApp.'; },
-      done_msg: 'Message received by the shop (prototype preview)', done_close: 'Close',
-      foot_proto: 'Prototype',
+      done_msg: 'Your order summary', done_close: 'Close',
       payName: { wave: 'Wave', om: 'Orange Money', card: 'Bank card', cash: 'Cash' },
       modeName: { pickup: 'Pick up in shop', delivery: 'Delivery' },
       plus1: '+1'

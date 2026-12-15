@@ -1,4 +1,4 @@
-# Danis: prototype
+# Danis
 
 Pastry shop site with two faces: a classic shop (catalog, cook credentials, contact, ordering) and a Mario-style
 mini-game where you jump under pastry boxes to order. Both feed the same cart and checkout. French by default,
