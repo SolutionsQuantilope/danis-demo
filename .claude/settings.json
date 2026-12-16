@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.dev.vars)",
+      "Read(./.wrangler/**/*)",
+      "Read(./node_modules/**/*)",
+      "Read(./dist/**/*)"
+    ]
+  }
+}

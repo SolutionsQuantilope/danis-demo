@@ -2,3 +2,8 @@ node_modules
 .wrangler
 .dev.vars
 dist
+
+# Claude Code: personal files only (CLAUDE.md and .claude/ are committed)
+CLAUDE.local.md
+.claude/settings.local.json
+.mcp.json
