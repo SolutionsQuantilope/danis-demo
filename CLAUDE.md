@@ -15,7 +15,7 @@ Company rules come from C:\SolutionsQuantilope\CLAUDE.md; this file only adds Da
 - `npm run build` copies the static files to `dist/` (functions stay at the root)
 - `npm run deploy` (needs `npx wrangler login`) · `npm run db:remote` (remote migrations)
 - Telegram setup (once): `powershell -ExecutionPolicy Bypass -File tools/setup-telegram.ps1`
-- Art: `python -I tools/process-game-art.py <folder of PNGs on magenta> assets/game`
+- Art: `python -I tools/process-game-art.py art-source assets/game` (all source art lives in `art-source/`, never outside the project)
 - No automated tests: check locally with headless Chrome screenshots at desktop and phone widths.
 
 ## Structure

@@ -3,7 +3,7 @@
 ## 1. Game artwork: two images left (optional)
 The Corniche images are integrated. Still drawn in code: `etiquette-prix.png` (5:1, empty rounded white price label, purple outline)
 and `badge-compteur.png` (1:1, small round purple badge, empty). Generate them on magenta #FF00FF like the others, put them in
-`C:\Users\Gaba-\Downloads\DanisGame\new`, then ask Claude to integrate them. `HerbePromenade.png` (grass texture) is not used yet.
+`art-source/new`, then ask Claude to integrate them. `HerbePromenade.png` (grass texture) is not used yet.
 
 ## 2. Shop content (placeholders to replace, all editable from /admin)
 Real pastry list with photos and prices, cook credentials and photo, address, opening hours, phone and WhatsApp numbers,

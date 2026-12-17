@@ -41,7 +41,7 @@
     }
     return im.complete && im.naturalWidth ? im : null;
   }
-  ['chef-saut', 'chef-chute', 'boite', 'mosquee'].concat(IDLE.map(function (f) { return f[0]; }), WALK).forEach(art); // preload what is needed the moment play starts, so no placeholder flashes
+  ['chef-saut', 'chef-chute', 'boite', 'mosquee', 'cote-debut', 'cote'].concat(IDLE.map(function (f) { return f[0]; }), WALK).forEach(art); // preload what is needed the moment play starts, so no placeholder flashes
   // Draw sprite `name` with height h, horizontally centred on cx, standing on `bottom`. Returns false while it is not loaded.
   function put(name, cx, bottom, h, flip) {
     var im = art(name); if (!im) { return false; }
@@ -291,7 +291,7 @@
       });
     }, speed);
   }
-  function drawCars() { drawLane(FAR_LANE, 262, -45); drawLane(NEAR_LANE, 275, 60); } // back lane first, smaller
+  function drawCars() { drawLane(FAR_LANE, 259, -45); drawLane(NEAR_LANE, 275, 60); } // back lane first, smaller
   function drawWall() { // low red wall between the road and the promenade
     if (strip('mur', GROUND - WALL_H, WALL_H, 140, 1)) { return; }
     ctx.fillStyle = '#b6405a'; ctx.fillRect(0, GROUND - 14, W, 14);
@@ -305,7 +305,54 @@
   }
   function drawFarCycle(x0) {                                                              // 1500px cycle, parallax 0.18
     if (!put('goree', x0 + 260, HZ + 9, 78)) { goree(x0 + 260); }
-    if (art('phare') && art('monument')) { put('phare', x0 + 930, HZ + 10, 70); put('monument', x0 + 1060, HZ + 16, 104); } else { mamelles(x0 + 980); }
+  }
+  // A rocky coast from the beach up to the two hills, then running on to the end of the street, behind the shop.
+  // Drawn once, at the far layer's parallax; its right end always reaches past the screen.
+  function drawCoast(x0) { // painted version: left end under the hills, then the middle part, mirrored every other time (no seams)
+    var cap = art('cote-debut'), mid = art('cote'), foot = SEA_END + 6;
+    if (!cap || !mid) { return false; }
+    var cw = cap.naturalWidth / 2, ch = cap.naturalHeight / 2, mw = mid.naturalWidth / 2, mh = mid.naturalHeight / 2;
+    var start = x0 + 840, end = Math.max(x0 + 1700, W + 60);
+    for (var i = 0, x = start + cw - 14; x < end; i++, x += mw - 1) { // tucked under the end of the first part
+      if (x > W || x + mw < 0) { continue; }
+      if (i & 1) { ctx.save(); ctx.translate(x + mw, 0); ctx.scale(-1, 1); ctx.drawImage(mid, 0, foot - mh, mw, mh); ctx.restore(); }
+      else { ctx.drawImage(mid, x, foot - mh, mw, mh); }
+    }
+    ctx.drawImage(cap, start, foot - ch, cw, ch);
+    return true;
+  }
+  function drawHeadland() {
+    var x0 = -camX * 0.18, top = HZ + 7, foot = SEA_END + 5, end = Math.max(x0 + 1700, W + 60);
+    if (!art('phare') || !art('monument')) { mamelles(x0 + 980); return; }
+    if (x0 + 815 > W) { return; }
+    if (!drawCoast(x0)) { drawRocks(x0, top, foot, end); }
+    put('phare', x0 + 930, HZ + 14, 70); put('monument', x0 + 1060, HZ + 20, 104);
+  }
+  function drawRocks(x0, top, foot, end) { // shape fallback until the painted coast has loaded
+    function shape(grow) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + 815 - grow, foot);
+      ctx.bezierCurveTo(x0 + 885 - grow, foot - 8, x0 + 850 - grow, top + 6, x0 + 900, top - grow);
+      ctx.quadraticCurveTo(x0 + 960, top + 5 - grow, x0 + 1000, top + 1 - grow);
+      ctx.quadraticCurveTo(x0 + 1070, top - 3 - grow, x0 + 1110, top + 3 - grow);
+      // jagged crest, sliding gently down towards the beach, then level
+      for (var x = 1140, i = 0; x0 + x < end + 40; x += 30, i++) {
+        ctx.lineTo(x0 + x, top + Math.min(20, 3 + (x - 1110) * 0.04) + [0, 4, -1, 3, 1][i % 5] - grow);
+      }
+      ctx.lineTo(end + 60, foot);
+      ctx.closePath();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; shape(2); ctx.fill();       // surf around the rocks
+    ctx.fillStyle = '#8d6248'; shape(0); ctx.fill();
+    ctx.save(); shape(0); ctx.clip();
+    function patch(col, x, y, rx) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x0 + x, HZ + y, rx, rx > 25 ? 5 : 4, 0, 0, 6.3); ctx.fill(); }
+    [[905, 14], [1040, 17], [955, 30], [1095, 33], [870, 40], [1015, 42]].forEach(function (r) { patch('#b4835a', r[0], r[1], 34); }); // lit ledges
+    [[935, 11], [1000, 16], [1085, 13], [900, 27], [980, 36], [1060, 27], [1140, 43], [860, 45]].forEach(function (g) { patch('#718a45', g[0], g[1], 20); }); // scrub
+    for (var x = 1150; x0 + x < end; x += 120) {
+      patch('#b4835a', x + 20, 30, 34); patch('#b4835a', x + 85, 42, 34);
+      patch('#718a45', x, 27, 20); patch('#718a45', x + 62, 36, 22); patch('#718a45', x + 100, 25, 16);
+    }
+    ctx.restore();
   }
   function boat(cx, y, h, flip) { // pirogue floating in the sea: its hull is cut flat at the waterline, a thin wave line hides the join
     var im = art('pirogue'); if (!im) { return false; }
@@ -326,11 +373,10 @@
     ctx.save(); ctx.transform(1, 0, k, 1, -k * base, 0); draw(); ctx.restore();
   }
   function drawNearCycle(x0) {                                                             // 1100px cycle, scrolls with the ground
-    var ok = art('baobab') && art('palmier');
+    var ok = art('palmier');
     [90, 380, 620, 880, 1000].forEach(function (lx) { lamp(x0 + lx); });
-    if (!ok) { baobab(x0 + 720, GROUND, 1.05); PALMS.forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
+    if (!ok) { PALMS.forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
     PALMS.forEach(function (px) { sway(GROUND + 4, 0.035, px / 90, function () { put('palmier', x0 + px, GROUND + 4, 120); }); });
-    sway(GROUND + 6, 0.01, 2, function () { put('baobab', x0 + 720, GROUND + 6, 108); }); // stiffer than the palms
   }
 
   function drawMosque() { // a single one, on the shore behind the road, mid-level and before the two hills (parallax 0.5)
@@ -349,7 +395,7 @@
     drawSea(); drawGlitter(sx);
     layer(0.3, 160, drawSparkles, 14);
     layer(0.35, 900, drawBoatsCycle, 4);
-    drawShore(); drawFoam(); drawMosque(); drawRoad(); if (!art('route')) { layer(0.8, 56, drawRoadDashes); } drawCars();
+    drawShore(); drawFoam(); drawHeadland(); drawMosque(); drawRoad(); if (!art('route')) { layer(0.8, 56, drawRoadDashes); } drawCars();
   }
 
   function drawGround() { // pink promenade, like the corniche's cycle path

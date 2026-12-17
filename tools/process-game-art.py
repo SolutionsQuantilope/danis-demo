@@ -187,3 +187,15 @@ if rest and walk:
         place(c, k_walk, f'chef-marche{i + 1}', offset)
     for c, name in zip(rest[4:], ('chef-saut', 'chef-chute')):
         place(c, k_rest, name, offset, jumping=True)
+
+# ---- Rocky coast (art-source/land/avancee.*: two strips on magenta) ----
+# Top strip = left end of the headland (cote-debut), bottom strip = middle part repeated to the end of the street (cote).
+found = glob.glob(os.path.join(sys.argv[1], 'land', 'avancee.*'))
+if found:
+    sheet = Image.fromarray(cutout(Image.open(found[0])), 'RGBA')
+    half = sheet.height // 2
+    k = 0.251 * 2  # source pixels -> sprite pixels (2x the game size)
+    for name, part, shrink in (('cote-debut', sheet.crop((0, 0, sheet.width, half)), 1.0),
+                               ('cote', sheet.crop((0, half, sheet.width, sheet.height)), 0.68)):  # lower, to meet the end of the first one
+        part = part.crop(bbox(part))
+        save(part.resize((round(part.width * k * shrink), round(part.height * k * shrink)), Image.LANCZOS), name)
