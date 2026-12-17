@@ -22,8 +22,15 @@
   var player, keys, popups, camX, running = false, last = 0, hinted = true, doorOpened = false, raf = 0;
 
   /* ---------- sprites: loaded on first use, null until ready (callers then draw the shape version) ---------- */
-  // Walk cycle: wide stride, passing, wide stride (other arm swing), passing... for smooth steps.
-  var WALK = ['chef-marche1', 'chef-marche3', 'chef-marche4', 'chef-marche3', 'chef-marche2', 'chef-marche3', 'chef-marche4', 'chef-marche3'];
+  // Walk cycle, two steps: contact, weight down, passing, knee up, then the same with the other leg.
+  var WALK = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return 'chef-marche' + n; });
+  // Standing still: breathe and blink. Each entry is [sprite, seconds].
+  var IDLE = [['chef-idle', 1.6], ['chef-idle2', 0.35], ['chef-idle3', 0.15], ['chef-idle4', 0.35], ['chef-idle', 0.9]];
+  function idlePose(t) {
+    var total = IDLE.reduce(function (s, f) { return s + f[1]; }, 0), i = 0;
+    for (t %= total; t >= IDLE[i][1]; i++) { t -= IDLE[i][1]; }
+    return IDLE[i][0];
+  }
   var ART = {};
   function art(name) {
     var im = ART[name];
@@ -34,7 +41,7 @@
     }
     return im.complete && im.naturalWidth ? im : null;
   }
-  ['chef-idle', 'chef-saut', 'boite'].concat(WALK).forEach(art); // preload what is needed the moment play starts, so no placeholder flashes
+  ['chef-saut', 'chef-chute', 'boite', 'mosquee'].concat(IDLE.map(function (f) { return f[0]; }), WALK).forEach(art); // preload what is needed the moment play starts, so no placeholder flashes
   // Draw sprite `name` with height h, horizontally centred on cx, standing on `bottom`. Returns false while it is not loaded.
   function put(name, cx, bottom, h, flip) {
     var im = art(name); if (!im) { return false; }
@@ -75,6 +82,7 @@
     var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     p.vx = dir * SPEED;
     if (dir) { p.face = dir; p.step += dt * 12; } else { p.step = 0; }
+    p.rest = !dir && p.ground ? (p.rest || 0) + dt : 0; // time spent standing, drives the idle animation
     // A jump needs a fresh press: holding the button down must not keep re-ordering the same box.
     if (keys.jump && !p.jumpHeld && p.ground) { p.vy = JUMP; p.ground = false; }
     p.jumpHeld = keys.jump;
@@ -100,6 +108,7 @@
     if (!atDoor) { doorOpened = false; }
 
     popups.forEach(function (q) { q.life -= dt; q.y -= 50 * dt; });
+    clock += dt;
     popups = popups.filter(function (q) { return q.life > 0; });
     camX = Math.max(0, Math.min(WORLD - W, p.x - 260));
   }
@@ -124,8 +133,8 @@
 
   /* ---------- Dakar backdrop: original, simplified drawings of local landmarks, in parallax layers ---------- */
   var HZ = 190; // sea horizon
-  function layer(par, cycle, fn) {
-    var off = (camX * par) % cycle;
+  function layer(par, cycle, fn, speed) { // speed: own drift in px per second, negative = leftwards
+    var off = ((camX * par - clock * (speed || 0)) % cycle + cycle) % cycle;
     for (var k = -1; k * cycle - off < W + 60; k++) { fn(k * cycle - off); }
   }
   function dome(x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, Math.PI, 0); ctx.fill(); }
@@ -197,9 +206,9 @@
   var SEA_END = 232, ROAD_TOP = 244, ROAD_END = 278, WALL_H = 22;
 
   // A horizontal band tiled with every other tile mirrored, so tiles never show a seam. par = scroll speed against the camera.
-  function strip(name, y, h, tw, par) {
+  function strip(name, y, h, tw, par, speed) {
     var im = art(name); if (!im) { return false; }
-    var shift = Math.floor(camX * par), t0 = Math.floor(shift / tw), xs = -(shift - t0 * tw);
+    var shift = speed ? camX * par - clock * speed : Math.floor(camX * par), t0 = Math.floor(shift / tw), xs = -(shift - t0 * tw);
     for (var i = 0; xs + i * tw < W; i++) {
       var x = xs + i * tw;
       if ((t0 + i) & 1) { ctx.save(); ctx.translate(x + tw, 0); ctx.scale(-1, 1); ctx.drawImage(im, 0, y, tw + 1, h); ctx.restore(); }
@@ -228,8 +237,11 @@
     ctx.fillStyle = 'rgba(255,240,230,.85)';
     ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 6.3); ctx.arc(cx + 22, cy + 4, 24, 0, 6.3); ctx.arc(cx + 48, cy, 16, 0, 6.3); ctx.fill();
   }
+  function drawCloudCycle(x0) { // the cycle holds BOTH clouds (high one, low one): a shorter one would swap them on every wrap
+    drawCloud(x0 + 90, 36, 0); drawCloud(x0 + 390, 70, 1);
+  }
   function drawSea() {
-    if (strip('mer', HZ, SEA_END - HZ, 600, 0.12)) { return; }
+    if (strip('mer', HZ, SEA_END - HZ, 600, 0.12, -9)) { return; }
     var sea = ctx.createLinearGradient(0, HZ, 0, SEA_END); sea.addColorStop(0, '#a6d9d3'); sea.addColorStop(1, '#3fb0b6');
     ctx.fillStyle = sea; ctx.fillRect(0, HZ, W, SEA_END - HZ);
   }
@@ -239,7 +251,17 @@
   }
   function drawSparkles(x0) { // one 160px cycle of light glints on the water
     ctx.fillStyle = 'rgba(255,255,255,.4)';
-    for (var i = 0; i < 3; i++) { ctx.fillRect(x0 + 20 + i * 50, HZ + 10 + i * 10, 22, 2); }
+    for (var i = 0; i < 3; i++) {
+      var t = Math.sin(clock * 2.4 + i * 2.1), w = 14 + 10 * t; // each glint swells and fades
+      ctx.fillRect(x0 + 31 + i * 50 - w / 2, HZ + 10 + i * 10 + t, w, 2);
+    }
+  }
+  function drawFoam() { // surf rolling in and out where the sea meets the beach
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (var x = -((camX * 0.5) % 16) - 16; x < W; x += 16) {
+      var wave = Math.sin((x + camX * 0.5) / 38 - clock * 2);
+      ctx.fillRect(x, SEA_END + wave * 1.8, 16, 1.6);
+    }
   }
   function drawShore() { // beach between the sea and the road
     if (strip('plage', SEA_END, ROAD_TOP - SEA_END, 400, 0.5)) { return; }
@@ -258,14 +280,18 @@
     ctx.fillStyle = 'rgba(210,235,245,.9)'; ctx.fillRect(x + 12, base - 15, 7, 4); ctx.fillRect(x + 21, base - 15, 7, 4);
     ctx.fillStyle = '#26202e'; ctx.beginPath(); ctx.arc(x + 9, base - 2, 3.4, 0, 6.3); ctx.arc(x + 31, base - 2, 3.4, 0, 6.3); ctx.fill();
   }
-  function drawCars(x0) {                                                                  // 760px cycle, parallax 0.8; back lane smaller
-    if (art('car-taxi') && art('car-red') && art('car-white')) {
-      put('car-red', x0 + 90, 262, 19); put('car-white', x0 + 470, 262, 20); put('car-taxi', x0 + 640, 262, 18);
-      put('car-taxi', x0 + 260, 275, 22); put('car-red', x0 + 570, 275, 22); put('car-white', x0 + 40, 275, 23);
-      return;
-    }
-    car(x0 + 60, 262, '#f08a2b'); car(x0 + 430, 262, '#f4f4f4'); car(x0 + 640, 262, '#40bdbd'); car(x0 + 250, 275, '#d9384f'); car(x0 + 560, 275, '#2d2a35');
+  // Traffic drives on the right, as in Senegal: the far lane goes left, the near lane goes right. Both move on their own.
+  var clock = 0; // seconds of play, drives the traffic
+  var FAR_LANE = [['car-red', 90, 19, '#f08a2b'], ['car-white', 470, 20, '#f4f4f4'], ['car-taxi', 640, 18, '#40bdbd']];
+  var NEAR_LANE = [['car-white', 40, 23, '#2d2a35'], ['car-taxi', 260, 22, '#d9384f'], ['car-red', 570, 22, '#40bdbd']];
+  function drawLane(cars, base, speed) { // 760px cycle, parallax 0.8
+    layer(0.8, 760, function (x0) {
+      cars.forEach(function (c) {
+        if (!put(c[0], x0 + c[1], base, c[2], speed < 0)) { car(x0 + c[1] - 20, base, c[3]); }
+      });
+    }, speed);
   }
+  function drawCars() { drawLane(FAR_LANE, 262, -45); drawLane(NEAR_LANE, 275, 60); } // back lane first, smaller
   function drawWall() { // low red wall between the road and the promenade
     if (strip('mur', GROUND - WALL_H, WALL_H, 140, 1)) { return; }
     ctx.fillStyle = '#b6405a'; ctx.fillRect(0, GROUND - 14, W, 14);
@@ -284,6 +310,7 @@
   function boat(cx, y, h, flip) { // pirogue floating in the sea: its hull is cut flat at the waterline, a thin wave line hides the join
     var im = art('pirogue'); if (!im) { return false; }
     var w = im.naturalWidth * h / im.naturalHeight;
+    y += Math.sin(clock * 1.6 + h) * 1.3; // bob on the swell, each boat out of step
     put('pirogue', cx, y, h, flip);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(cx - w / 2, y - 1, w, 1.5);
     ctx.fillStyle = 'rgba(40,150,160,.55)'; ctx.fillRect(cx - w / 2 - 3, y + 0.5, w + 6, 2);
@@ -294,25 +321,35 @@
     pirogue(x0 + 140, HZ + 30, '#f2b24a', '#592b89'); pirogue(x0 + 520, HZ + 44, '#e8f3f2', '#c4533a'); pirogue(x0 + 760, HZ + 26, '#c4533a', '#fff');
   }
   var PALMS = [30, 150, 250, 430, 550, 820, 940, 1050];
+  function sway(base, amount, phase, draw) {
+    var k = Math.sin(clock * 1.3 + phase) * amount;
+    ctx.save(); ctx.transform(1, 0, k, 1, -k * base, 0); draw(); ctx.restore();
+  }
   function drawNearCycle(x0) {                                                             // 1100px cycle, scrolls with the ground
-    var ok = art('mosquee') && art('baobab') && art('palmier');
+    var ok = art('baobab') && art('palmier');
     [90, 380, 620, 880, 1000].forEach(function (lx) { lamp(x0 + lx); });
-    if (!ok) { mosque(x0 + 330, GROUND); baobab(x0 + 720, GROUND, 1.05); PALMS.forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
-    PALMS.forEach(function (px) { put('palmier', x0 + px, GROUND + 4, 120); });
-    put('mosquee', x0 + 330, GROUND + 6, 124); put('baobab', x0 + 720, GROUND + 6, 108);
+    if (!ok) { baobab(x0 + 720, GROUND, 1.05); PALMS.forEach(function (px) { palm(x0 + px, GROUND, 1); }); return; }
+    PALMS.forEach(function (px) { sway(GROUND + 4, 0.035, px / 90, function () { put('palmier', x0 + px, GROUND + 4, 120); }); });
+    sway(GROUND + 6, 0.01, 2, function () { put('baobab', x0 + 720, GROUND + 6, 108); }); // stiffer than the palms
+  }
+
+  function drawMosque() { // a single one, on the shore behind the road, mid-level and before the two hills (parallax 0.5)
+    var x = 400 + (WORLD - W) * 0.25 - camX * 0.5; // centre of the screen when the camera is half way
+    if (x < -120 || x > W + 120) { return; }
+    if (!put('mosquee', x, ROAD_TOP + 2, 160)) { mosque(x, ROAD_TOP); }
   }
 
   function drawBackground() {
     var sx = 640 - (camX * 0.03) % 900;
     drawSky(); drawSun(sx);
-    for (var c = -1; c < 6; c++) { drawCloud(c * 300 - (camX * 0.1) % 300 + 90, 36 + (c % 2) * 34, c & 1); }
+    layer(0.1, 600, drawCloudCycle, -7);
     ctx.globalAlpha = 0.9; // far layer, slightly hazy
     layer(0.18, 1500, drawFarCycle);
     ctx.globalAlpha = 1;
     drawSea(); drawGlitter(sx);
-    layer(0.3, 160, drawSparkles);
-    layer(0.35, 900, drawBoatsCycle);
-    drawShore(); drawRoad(); if (!art('route')) { layer(0.8, 56, drawRoadDashes); } layer(0.8, 760, drawCars);
+    layer(0.3, 160, drawSparkles, 14);
+    layer(0.35, 900, drawBoatsCycle, 4);
+    drawShore(); drawFoam(); drawMosque(); drawRoad(); if (!art('route')) { layer(0.8, 56, drawRoadDashes); } drawCars();
   }
 
   function drawGround() { // pink promenade, like the corniche's cycle path
@@ -372,7 +409,8 @@
 
   function drawChef() {
     var p = player, x = p.x - camX, y = p.y, f = p.face;
-    var pose = !p.ground ? 'chef-saut' : p.step ? WALK[Math.floor(p.step / 0.86) % WALK.length] : 'chef-idle'; // ~14 frames per second
+    var pose = !p.ground ? (p.vy < 0 ? 'chef-saut' : 'chef-chute') // rising, then falling
+      : p.step ? WALK[Math.floor(p.step) % WALK.length] : idlePose(p.rest || 0); // walk: 12 frames per second
     if (art(pose)) { put(pose, x + p.w / 2, y + p.h + 1, p.h + 6, f < 0); return; }
     var swing = Math.sin(player.step) * 6, air = !p.ground;
     ctx.save(); ctx.translate(x + p.w / 2, y);

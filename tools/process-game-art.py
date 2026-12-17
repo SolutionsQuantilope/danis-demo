@@ -125,3 +125,65 @@ if os.path.isdir(walk):
         save(fit(im.crop(box), 400, 132), f'chef-marche{n}')
         n += 1
     print('walking frames:', n - 1)
+
+# ---- Chef sheets (walk3/, on magenta) ----
+# marche.*    : 4 x 2 walk grid, legs already alternating (near leg light grey, far leg dark grey).
+# idle-saut.* : 3 x 2 grid: idle breathing (4 frames), jump going up, jump coming down.
+import glob
+
+def grid(name, cols):
+    found = glob.glob(os.path.join(sys.argv[1], 'walk3', name + '.*'))
+    if not found:
+        return []
+    sheet = Image.open(found[0]).convert('RGB')
+    cw, ch = sheet.width // cols, sheet.height // 2
+    return [sheet.crop((k * cw, r * ch, (k + 1) * cw, (r + 1) * ch)) for r in range(2) for k in range(cols)]
+
+def soften_legs(cell):
+    # The two trouser greys come out too far apart: lift the dark one and tone down the light one.
+    # Only neutral pixels below the waist, so the apron (purple), jacket, shoes' soles and outlines are untouched.
+    im = Image.fromarray(cutout(cell), 'RGBA')
+    b = bbox(im)
+    a = np.asarray(im).astype(float)
+    rgb = a[..., :3]
+    mx, chroma = rgb.max(2), rgb.max(2) - rgb.min(2)
+    legs = np.zeros(mx.shape, bool)
+    legs[int(b[1] + (b[3] - b[1]) * 0.66):int(b[1] + (b[3] - b[1]) * 0.93)] = True
+    neutral = legs & (chroma < 30)
+    rgb[neutral & (mx > 40) & (mx < 115)] *= 1.5
+    rgb[neutral & (mx > 135) & (mx < 212)] *= 0.84
+    a[..., :3] = np.clip(rgb, 0, 255)
+    return Image.fromarray(a.astype('uint8'), 'RGBA')
+
+def hat_x(im, jumping=False):  # centre of the top of the hat: keeps the body from jittering sideways
+    b = bbox(im)
+    hat = im.crop((0, b[1], im.width, b[1] + (b[3] - b[1]) // 5))
+    cols = np.nonzero((np.asarray(hat)[..., 3] > 40).any(0))[0]
+    if jumping:  # a raised fist can reach hat height: keep the widest run of columns only
+        cols = max(np.split(cols, np.nonzero(np.diff(cols) > 1)[0] + 1), key=len)
+    return (cols[0] + cols[-1]) / 2
+
+def place(im, scale, name, offset, jumping=False):  # feet on the bottom edge, hat at the same spot in every pose
+    hx, b = hat_x(im, jumping), bbox(im)
+    small = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    height = max(132, round((b[3] - b[1]) * scale))
+    canvas = Image.new('RGBA', (140, height), (0, 0, 0, 0))
+    canvas.paste(small, (round(70 + offset - hx * scale), round(height - b[3] * scale)))
+    save(canvas, name)
+
+def tall(ims):
+    return max(bbox(c)[3] - bbox(c)[1] for c in ims)
+
+rest, walk = grid('idle-saut', 3), grid('marche', 4)
+if rest and walk:
+    rest = [soften_legs(c) for c in rest]
+    walk = [soften_legs(c) for c in walk]
+    idle = rest[:4]
+    k_rest, k_walk = 132 / tall(idle), 132 / tall(walk)
+    offset = (hat_x(idle[0]) - (bbox(idle[0])[0] + bbox(idle[0])[2]) / 2) * k_rest  # standing pose centred
+    for i, c in enumerate(idle):
+        place(c, k_rest, 'chef-idle' if i == 0 else f'chef-idle{i + 1}', offset)
+    for i, c in enumerate(walk):
+        place(c, k_walk, f'chef-marche{i + 1}', offset)
+    for c, name in zip(rest[4:], ('chef-saut', 'chef-chute')):
+        place(c, k_rest, name, offset, jumping=True)
