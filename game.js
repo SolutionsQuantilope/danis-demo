@@ -37,7 +37,14 @@
     if (!im) {
       im = ART[name] = new Image();
       im.onload = function () { if (!running) { draw(); } };
-      im.src = name === 'logo' ? 'assets/logo.png' : name.indexOf('/') >= 0 ? name : 'assets/game/' + name + '.webp'; // a name with "/" is a URL (owner photo)
+      var url = name === 'logo' ? 'assets/logo.png' : name.indexOf('/') >= 0 ? name : 'assets/game/' + name + '.webp'; // a name with "/" is a URL (owner photo)
+      // A failed load (network drop, deploy in progress) is retried, so the placeholder shape does not stay until a reload.
+      var tries = 0;
+      im.onerror = function () {
+        if (++tries > 5) { return; }
+        setTimeout(function () { im.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'retry=' + tries; }, tries * 1000);
+      };
+      im.src = url;
     }
     return im.complete && im.naturalWidth ? im : null;
   }
