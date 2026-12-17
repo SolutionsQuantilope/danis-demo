@@ -2,7 +2,7 @@ import { REASONS, customerLink } from '../../_notify.js';
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
 
 export async function onRequestGet({ env }) {
-  const { results } = await env.DB.prepare('SELECT id,created,status,name,phone,mode,addr,due,note,pay,items,total,refuse_reason FROM orders ORDER BY created DESC LIMIT 100').all();
+  const { results } = await env.DB.prepare('SELECT id,created,status,name,phone,mode,addr,due,note,pay,items,total,discount,refuse_reason FROM orders ORDER BY created DESC LIMIT 100').all();
   const names = {};
   (await env.DB.prepare('SELECT id,fr FROM products').all()).results.forEach((p) => { names[p.id] = p.fr; });
   const kind = (o) => (o.status === 'refused' ? 'refuse' : o.status === 'confirmed' || o.status === 'done' ? 'confirm' : 'hello');

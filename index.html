@@ -75,7 +75,7 @@
       <p class="game-help" data-i18n="game_help">Courez et sautez sous les boîtes pour les ouvrir : chaque coup ajoute une pâtisserie à votre commande.</p>
       <div class="stage">
         <canvas id="canvas" width="800" height="360" aria-label="Mini-jeu de commande"></canvas>
-        <div class="hud"><span id="hud-items">0</span> <span data-i18n="hud_items">articles</span> · <span id="hud-total">0 FCFA</span></div>
+        <div class="hud"><span id="hud-items">0</span> <span data-i18n="hud_items">articles</span> · <span id="hud-total">0 FCFA</span> · 🦀 <span id="hud-points">0 pts</span></div>
         <button class="btn btn-small hud-order" type="button" id="game-order" data-i18n="game_order">Voir ma commande</button>
       </div>
       <div class="pad" id="pad">
@@ -119,6 +119,7 @@
         <p class="hint" id="pay-hint"></p>
         <dl class="totals">
           <dt data-i18n="t_sub">Sous-total</dt><dd id="t-sub">0</dd>
+          <dt id="t-off-label" hidden></dt><dd id="t-off" hidden></dd>
           <dt data-i18n="t_delivery">Livraison</dt><dd id="t-del">0</dd>
           <dt class="big" data-i18n="t_total">Total</dt><dd class="big" id="t-total">0</dd>
         </dl>

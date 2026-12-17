@@ -1,5 +1,6 @@
 import { loadCatalog, PAY } from '../_catalog.js';
 import { notifyShop } from '../_notify.js';
+import { discountFor } from '../_promo.js';
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
 const clean = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -28,16 +29,17 @@ export async function onRequestPost({ request, env }) {
   if (!pay) return json({ error: 'pay' }, 400);
 
   const delivery = mode === 'delivery' ? DELIVERY_FEE : 0;
+  const discount = discountFor(b.crabs, subtotal);
   const order = {
     id: 'DN-' + crypto.randomUUID().slice(0, 6).toUpperCase(),
     token: crypto.randomUUID().replace(/-/g, ''),
     created: new Date().toISOString(), status: 'pending', name, phone, mode, addr,
     due: clean(b.when, 10), note: clean(b.note, 500), pay, items,
-    subtotal, delivery, total: subtotal + delivery
+    subtotal, discount, delivery, total: subtotal - discount + delivery
   };
 
-  await env.DB.prepare('INSERT INTO orders (id,token,created,status,name,phone,mode,addr,due,note,pay,items,subtotal,delivery,total) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(order.id, order.token, order.created, order.status, name, phone, mode, addr, order.due, order.note, pay, JSON.stringify(items), subtotal, delivery, order.total).run();
+  await env.DB.prepare('INSERT INTO orders (id,token,created,status,name,phone,mode,addr,due,note,pay,items,subtotal,delivery,total,discount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(order.id, order.token, order.created, order.status, name, phone, mode, addr, order.due, order.note, pay, JSON.stringify(items), subtotal, delivery, order.total, discount).run();
 
   // Notification failure must not lose the order: it is already stored.
   let notified = false;

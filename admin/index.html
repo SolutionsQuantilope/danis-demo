@@ -238,6 +238,7 @@ small{color:var(--muted)}
         c.appendChild(el('small', null, new Date(o.created).toLocaleString('fr-FR')));
         var items = Object.keys(o.items).map(function (id) { return o.items[id] + ' × ' + (d.names[id] || id); }).join(', ');
         c.appendChild(el('div', null, items));
+        if (o.discount) { c.appendChild(el('div', null, '🦀 Remise jeu : -' + money(o.discount))); }
         c.appendChild(el('div', null, o.name + ' · ' + o.phone + ' · ' + (PAY[o.pay] || o.pay)));
         c.appendChild(el('div', null, o.mode === 'delivery' ? 'Livraison : ' + o.addr : 'Retrait en boutique'));
         if (o.due) { c.appendChild(el('div', null, 'Pour le : ' + o.due)); }

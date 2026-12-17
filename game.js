@@ -16,8 +16,12 @@
   function buildBoxes() {
     boxes.length = 0;
     D.products.forEach(function (p, i) { boxes.push({ p: p, x: 330 + i * 345, y: GROUND - 175, w: 50, h: 50, bump: 0, cool: 0, count: 0 }); });
-    WORLD = 330 + D.products.length * 345 + 410;
+    var n = Math.max(D.promo().tiers[D.promo().tiers.length - 1].crabs + 2, D.products.length); // enough crabs to reach the top tier
+    WORLD = 330 + n * 345 + 410;
+    crabs.length = 0;
+    for (var i = 0; i < n; i++) { if (D.crabs().indexOf(i) < 0) { crabs.push({ id: i, home: 520 + i * 345, x: 520 + i * 345, w: 36, h: 24 }); } }
   }
+  var crabs = [];
   buildBoxes();
   var player, keys, popups, camX, running = false, last = 0, hinted = true, doorOpened = false, raf = 0;
 
@@ -108,6 +112,21 @@
         if (b.cool === 0) { hit(b); }
       }
     });
+
+    // Crabs: landing on one scores it, walking into one only pushes the chef back.
+    p.hurt = Math.max(0, (p.hurt || 0) - dt);
+    for (var i = crabs.length - 1; i >= 0; i--) {
+      var c = crabs[i], top = GROUND - c.h, prevBottom = prevTop + p.h;
+      c.x = c.home + Math.sin(clock * 1.3 + c.id * 2) * 60;
+      if (p.hurt || p.x + p.w <= c.x || p.x >= c.x + c.w || p.y + p.h <= top) { continue; }
+      if (prevBottom <= top + 6 && p.y + p.h > prevBottom) {
+        crabs.splice(i, 1); p.vy = -420; p.ground = false; D.stomp(c.id);
+        popups.push({ x: c.x + c.w / 2, y: top - 8, text: '+' + D.promo().points, life: 0.9 });
+      } else {
+        p.hurt = 0.6; p.vy = -260; p.ground = false;
+        p.x = Math.max(0, p.x + (p.x + p.w / 2 < c.x + c.w / 2 ? -44 : 44));
+      }
+    }
 
     // The shop door at the end of the street opens the checkout once.
     var atDoor = p.x > WORLD - 190;
@@ -460,6 +479,27 @@
     pill(DOOR[document.documentElement.lang] || DOOR.fr, x + 90, GROUND - 205, 13);
   }
 
+  function drawCrab(c) {
+    var x = c.x - camX + c.w / 2, y = GROUND;
+    if (x < -40 || x > W + 40) { return; }
+    var step = Math.sin(clock * 12 + c.id) * 2;
+    ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#7d1f14'; ctx.lineWidth = 3;
+    [-1, 1].forEach(function (s) {
+      for (var i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(s * 10, -9); ctx.lineTo(s * (17 + i * 2), -8 + i * 2); ctx.lineTo(s * (18 + i * 3), -1 - (i % 2 ? step : -step) / 2); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(s * 12, -13); ctx.lineTo(s * 19, -19); ctx.stroke();
+      ctx.fillStyle = '#e8503a'; ctx.beginPath(); ctx.arc(s * 21, -23 + step / 2, 6, -1.1, 4.4); ctx.lineTo(s * 21, -23 + step / 2); ctx.fill(); ctx.stroke();
+    });
+    ctx.fillStyle = '#e8503a'; ctx.beginPath(); ctx.ellipse(0, -11, 16, 10, 0, 0, 6.3); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 2;
+    [-5, 5].forEach(function (e) {
+      ctx.beginPath(); ctx.moveTo(e, -18); ctx.lineTo(e, -24); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(e, -25, 3.5, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#2a1840'; ctx.beginPath(); ctx.arc(e, -25, 1.6, 0, 6.3); ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function drawChef() {
     var p = player, x = p.x - camX, y = p.y, f = p.face;
     var pose = !p.ground ? (p.vy < 0 ? 'chef-saut' : 'chef-chute') // rising, then falling
@@ -485,7 +525,7 @@
   }
 
   function draw() {
-    drawBackground(); drawWall(); layer(1, 1100, drawNearCycle); drawGround(); drawShop(); boxes.forEach(drawBox); drawChef();
+    drawBackground(); drawWall(); layer(1, 1100, drawNearCycle); drawGround(); drawShop(); boxes.forEach(drawBox); crabs.forEach(drawCrab); drawChef();
     popups.forEach(function (q) {
       ctx.globalAlpha = Math.min(1, q.life * 2); ctx.font = '700 20px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#3f1d66';
       ctx.fillText(q.text, q.x - camX, q.y); ctx.globalAlpha = 1;
@@ -506,6 +546,8 @@
   function hud() {
     document.getElementById('hud-items').textContent = D.count();
     document.getElementById('hud-total').textContent = D.money(D.subtotal());
+    var pct = D.rebatePct();
+    document.getElementById('hud-points').textContent = D.crabs().length * D.promo().points + ' pts' + (pct ? ' · -' + pct + ' %' : '');
   }
 
   D.onProducts(function () { buildBoxes(); reset(); });
@@ -522,7 +564,7 @@
 
   // Exposed for the quick self-test in the browser console.
   window.DanisGame = {
-    player: function () { return player; }, boxes: boxes, hit: hit, keys: function () { return keys; },
+    player: function () { return player; }, boxes: boxes, crabs: crabs, hit: hit,keys: function () { return keys; },
     step: function (dt) { update(dt); draw(); }
   };
 })();

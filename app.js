@@ -25,6 +25,10 @@
   try { lang = localStorage.getItem('danis.lang') || 'fr'; } catch (e) { /* storage blocked */ }
   var t = function (k) { return TEXT[lang][k]; };
   var cart = {};
+  // Crabs stomped in the game since the last order: ids of the dead ones. The tiers come from the server.
+  var promo = { points: 100, tiers: [{ crabs: 3, pct: 5 }, { crabs: 6, pct: 10 }] };
+  var crabs = [];
+  try { crabs = JSON.parse(localStorage.getItem('danis.crabs') || '[]'); } catch (e) { crabs = []; }
   try { cart = JSON.parse(localStorage.getItem('danis.cart') || '{}'); } catch (e) { cart = {}; }
   var listeners = [], productListeners = [];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -39,6 +43,15 @@
     return esc(p.emoji);
   }
   function pname(p) { return lang === 'fr' ? p.fr : p.en; }
+
+  /* ---------- game reward ---------- */
+  function saveCrabs() { try { localStorage.setItem('danis.crabs', JSON.stringify(crabs)); } catch (e) { /* ignore */ } }
+  function rebatePct() { return promo.tiers.reduce(function (best, x) { return crabs.length >= x.crabs && x.pct > best ? x.pct : best; }, 0); }
+  function discount() { return Math.floor(subtotal() * rebatePct() / 500) * 5; } // same rounding as the server
+  function stomp(id) {
+    if (crabs.indexOf(id) >= 0) { return; }
+    crabs.push(id); saveCrabs(); renderCart(); listeners.forEach(function (fn) { fn(); });
+  }
 
   /* ---------- cart ---------- */
   function persist() { try { localStorage.setItem('danis.cart', JSON.stringify(cart)); } catch (e) { /* ignore */ } }
@@ -74,9 +87,13 @@
     var sub = subtotal(), del = count() ? deliveryFee() : 0;
     $('t-sub').textContent = money(sub);
     $('t-del').textContent = del ? money(del) : (count() ? t('free') : '—');
-    $('t-total').textContent = money(sub + del);
+    var off = discount();
+    $('t-off').textContent = '-' + money(off);
+    $('t-off').hidden = $('t-off-label').hidden = !off;
+    $('t-off-label').textContent = t('t_discount') + ' (' + rebatePct() + ' %)';
+    $('t-total').textContent = money(sub - off + del);
     var pay = document.querySelector('input[name="pay"]:checked').value;
-    $('pay-hint').textContent = pay === 'cash' ? t('hint_cash') : t('hint_online')(money(sub + del));
+    $('pay-hint').textContent = pay === 'cash' ? t('hint_cash') : t('hint_online')(money(sub - off + del));
   }
 
   /* ---------- drawer ---------- */
@@ -106,12 +123,12 @@
       id: 'DN-' + Date.now().toString(36).toUpperCase().slice(-6), name: name, phone: phone, mode: mode,
       addr: $('addr').value.trim(), when: $('when').value, note: $('note').value.trim(),
       pay: document.querySelector('input[name="pay"]:checked').value, items: known().reduce(function (o, id) { o[id] = cart[id]; return o; }, {}),
-      subtotal: sub, delivery: del, total: sub + del, status: 'pending', created: new Date().toISOString()
+      subtotal: sub, discount: discount(), delivery: del, total: sub - discount() + del, status: 'pending', created: new Date().toISOString()
     };
 
     var btn = $('checkout').querySelector('button[type=submit]'); btn.disabled = true;
     fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: name, phone: phone, mode: mode, addr: order.addr, when: order.when, note: order.note, pay: order.pay, items: order.items }) })
+      body: JSON.stringify({ name: name, phone: phone, mode: mode, addr: order.addr, when: order.when, note: order.note, pay: order.pay, items: order.items, crabs: crabs.length }) })
       .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); })
       .then(function (res) { order.id = res.id; order.total = res.total; finish(order, false); })
       .catch(function () {
@@ -125,12 +142,12 @@
   function finish(order, offline) {
     var mode = order.mode, name = order.name, phone = order.phone;
     var lines = Object.keys(order.items).map(function (id) { var p = product(id); return ' - ' + order.items[id] + ' x ' + p.fr + ' (' + money(p.price) + ')'; });
-    $('done-msg').textContent = 'To: ' + CONFIG.shopContact + '\nNew order ' + order.id + '\n\n' + lines.join('\n') + '\n\nTotal: ' + money(order.total) +
+    $('done-msg').textContent = 'To: ' + CONFIG.shopContact + '\nNew order ' + order.id + '\n\n' + lines.join('\n') + (order.discount ? '\nRemise jeu: -' + money(order.discount) : '') + '\n\nTotal: ' + money(order.total) +
       '\n' + TEXT.fr.modeName[mode] + (order.addr ? ': ' + order.addr : '') + (order.when ? '\nFor: ' + order.when : '') +
       '\nClient: ' + name + ' ' + phone + '\nPayment: ' + TEXT.fr.payName[order.pay] + (order.note ? '\nMessage: ' + order.note : '') +
       '\n\n[Confirm]  [Refuse]   (links in the real version)';
     $('done-text').textContent = t('done_text')(order.id);
-    cart = {}; persist(); listeners.forEach(function (fn) { fn(); });
+    cart = {}; persist(); crabs = []; saveCrabs(); productListeners.forEach(function (fn) { fn(); }); listeners.forEach(function (fn) { fn(); });
     $('checkout').hidden = true; $('lines').innerHTML = ''; $('cart-empty').hidden = true; $('done').hidden = false;
     $('cart-count').textContent = '0'; $('checkout').reset();
   }
@@ -193,7 +210,7 @@
 
   window.Danis = {
     products: PRODUCTS, add: function (id) { change(id, 1); }, count: count, subtotal: subtotal, money: money,
-    openCart: openCart, text: t, pname: pname, onChange: function (fn) { listeners.push(fn); },
+    openCart: openCart, text: t, stomp: stomp, rebatePct: rebatePct, crabs: function () { return crabs; }, promo: function () { return promo; }, pname: pname, onChange: function (fn) { listeners.push(fn); },
     onProducts: function (fn) { productListeners.push(fn); }
   };
 
@@ -213,6 +230,7 @@
       if (!d.products || !d.products.length) { return; }
       PRODUCTS.length = 0; d.products.forEach(function (p) { PRODUCTS.push(p); });
       CONFIG.deliveryFee = d.deliveryFee;
+      if (d.promo) { promo = d.promo; }
       applySite(d);
       dropUnknown(); persist(); applyText();
       productListeners.forEach(function (fn) { fn(); }); listeners.forEach(function (fn) { fn(); });

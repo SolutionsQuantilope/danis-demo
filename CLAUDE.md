@@ -21,7 +21,7 @@ Company rules come from C:\SolutionsQuantilope\CLAUDE.md; this file only adds Da
 ## Structure
 - `index.html`, `styles.css`, `app.js` (shop, cart, checkout, i18n), `texts.js` (default FR/EN texts), `game.js`
 - `functions/api/` orders, products, photo, decide, `admin/*` (login, products, orders, site); helpers `functions/_notify.js`, `_catalog.js`, `_site.js`, `_art.js`
-- `admin/index.html` owner dashboard · `migrations/` 0001–0005 · `assets/game/` WebP sprites · `TODO.md` open items and art prompts
+- `admin/index.html` owner dashboard · `migrations/` 0001–0006 · `assets/game/` WebP sprites · `TODO.md` open items and art prompts
 
 ## Permissions for this project
 - Push to `main` and deploy are pre-authorised by the owner. Changes to design or scope still need his OK.
@@ -39,7 +39,7 @@ Company rules come from C:\SolutionsQuantilope\CLAUDE.md; this file only adds Da
 
 ## Pitfalls
 - Never run `taskkill /IM node.exe`. Stop only what you started, by command line (`wrangler.*pages dev`), then its `workerd`.
-- Local D1 state is keyed by `database_id`: rerun `npm run db:local` if it changes. `db:*` reruns every migration; 0004 and 0005 (`ALTER TABLE`) fail harmlessly if already applied.
+- Local D1 state is keyed by `database_id`: rerun `npm run db:local` if it changes. `db:*` reruns every migration; 0004, 0005 and 0006 (`ALTER TABLE`) fail if already applied and stop the chain, so run a new migration on its own.
 - Pages secrets (`ADMIN_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) apply only after the next deploy. The admin password can't be read back: reset with `wrangler pages secret put ADMIN_PASSWORD`, then redeploy.
 - Don't leave a static server running inside `dist/` (deploy then fails with EPERM).
 - Live test orders: fake names (never "Claude"), then refuse and clean them in the dashboard.

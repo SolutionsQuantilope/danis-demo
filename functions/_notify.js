@@ -2,7 +2,7 @@
 // Env vars (Pages secrets): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, RESEND_API_KEY, OWNER_EMAIL, FROM_EMAIL, OWNER_WHATSAPP.
 export function orderText(o, names) {
   const lines = Object.entries(o.items).map(([id, q]) => ` - ${q} x ${names[id]}`);
-  return `Nouvelle commande ${o.id}\n${lines.join('\n')}\nTotal: ${o.total} FCFA\n` +
+  return `Nouvelle commande ${o.id}\n${lines.join('\n')}${o.discount ? '\nRemise jeu: -' + o.discount + ' FCFA' : ''}\nTotal: ${o.total} FCFA\n` +
     `${o.mode === 'delivery' ? 'Livraison: ' + o.addr : 'Retrait en boutique'}${o.due ? '\nPour: ' + o.due : ''}\n` +
     `Client: ${o.name} ${o.phone}\nPaiement: ${o.pay}${o.note ? '\nMessage: ' + o.note : ''}`;
 }
@@ -45,6 +45,7 @@ export function telegramMessage(o, names) {
   return [
     `🧁 <b>Nouvelle commande ${o.id}</b>`, '',
     ...items, '',
+    o.discount ? `🦀 Remise jeu : -${o.discount} FCFA` : null,
     o.delivery ? `Frais de livraison : ${o.delivery} FCFA` : null,
     `<b>Total : ${o.total} FCFA</b>`,
     `Paiement : ${PAY_LABEL[o.pay] || o.pay}`, '',
